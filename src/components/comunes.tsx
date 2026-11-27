@@ -1,7 +1,59 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CircleAlert, CircleCheck, Info, Minus, Plus, Trash2, X } from 'lucide-react';
+import { CircleAlert, CircleCheck, Info, Minus, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { useTienda } from '../lib/store';
+
+/* ───────── Botón "Atrás" y tecla Esc ─────────
+   Cada ventana abierta (o el panel del pedido en el celular) se apila. El botón
+   "Atrás" de Android y la tecla Esc cierran SOLO la de arriba, sin salir de la app. */
+const pila: { cerrar: () => void }[] = [];
+let ignorarAtras = 0;
+
+window.addEventListener('popstate', () => {
+  if (ignorarAtras > 0) {
+    ignorarAtras--;
+    return;
+  }
+  pila.pop()?.cerrar();
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && pila.length > 0) {
+    e.preventDefault();
+    pila[pila.length - 1].cerrar();
+  }
+});
+
+export function useCerrarConAtras(activo: boolean, onCerrar: () => void) {
+  const ref = useRef(onCerrar);
+  ref.current = onCerrar;
+  useEffect(() => {
+    if (!activo) return;
+    const entrada = { cerrar: () => ref.current() };
+    pila.push(entrada);
+    history.pushState({ capa: pila.length }, '');
+    return () => {
+      const i = pila.indexOf(entrada);
+      if (i !== -1) {
+        // Se cerró con un botón de la app: se quita la entrada del historial
+        pila.splice(i, 1);
+        ignorarAtras++;
+        history.back();
+      }
+    };
+  }, [activo]);
+}
+
+/** Aviso cuando hay una versión nueva de la app lista */
+export function AvisoVersion() {
+  const hay = useTienda((s) => s.hayActualizacion);
+  if (!hay) return null;
+  return (
+    <button className="boton primario aviso-version" onClick={() => location.reload()}>
+      <RefreshCw size={17} /> Versión nueva lista · Tocar para actualizar
+    </button>
+  );
+}
 
 export function Modal({
   titulo,
@@ -18,18 +70,14 @@ export function Modal({
   tamano?: 'chico' | 'normal' | 'ancho';
   icono?: ReactNode;
 }) {
+  useCerrarConAtras(true, onCerrar);
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCerrar();
-    };
-    window.addEventListener('keydown', tecla);
     const previo = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      window.removeEventListener('keydown', tecla);
       document.body.style.overflow = previo;
     };
-  }, [onCerrar]);
+  }, []);
 
   return createPortal(
     <div

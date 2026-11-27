@@ -27,6 +27,6 @@ Punto de venta para cafetería: vender con fotos, personalizar bebidas, cobrar, 
 - Si algo falla, toma una foto de la pantalla y envíasela a Claude.
 
 ## Para Claude (técnico)
-React 19 + Vite 8 + TypeScript 7 + Zustand, datos en IndexedDB (`src/lib/db.ts`), PWA con `public/sw.js` (la lista de archivos se inyecta al compilar desde `vite.config.ts`).
+Preact 10 vía `preact/compat` (alias de `react` en `vite.config.ts`, tipos de @types/react) + Vite 8 + TypeScript 7 + Zustand. Datos en IndexedDB v2 (`src/lib/db.ts`, índices `fecha` y `numero`); en memoria solo 62 días de ventas (`DIAS_EN_MEMORIA`), lo antiguo con `useVentasRango` (`src/lib/ventas.ts`). Guardado agrupado en `store.ts` (`programar`/`guardarYa`). PWA con `public/sw.js` (lista de archivos inyectada al compilar; navegación desde la copia guardada; conserva la versión anterior). Ver `AUDITORIA.md`.
 - Desarrollo: `npm run dev` (puerto 5180). Versión final: `npm run build` y `npm run preview` (puerto 5181).
 - Ilustraciones de productos propias en SVG: `src/components/Ilustracion.tsx`. Menú de ejemplo: `src/data/semilla.ts`.

@@ -1,5 +1,4 @@
 import { defineConfig, type Plugin } from 'vite';
-import react from '@vitejs/plugin-react';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -29,7 +28,23 @@ function listaSinConexion(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), listaSinConexion()],
+  plugins: [listaSinConexion()],
   base: './',
+  // Preact en lugar de React: misma forma de programar, ~50 KB menos para descargar y leer
+  oxc: { jsx: { runtime: 'automatic', importSource: 'preact/compat' } },
+  resolve: {
+    alias: [
+      { find: /^react$/, replacement: 'preact/compat' },
+      { find: /^react-dom$/, replacement: 'preact/compat' },
+      { find: /^react-dom\/client$/, replacement: 'preact/compat/client' },
+      { find: /^react\/jsx-runtime$/, replacement: 'preact/compat/jsx-runtime' },
+      { find: /^react\/jsx-dev-runtime$/, replacement: 'preact/compat/jsx-dev-runtime' },
+    ],
+  },
+  // Compatible con tablets y celulares de varios años (Android con Chrome 88+, iPad/iPhone con iOS 15+)
+  build: {
+    target: ['es2020', 'chrome88', 'safari15', 'firefox90', 'edge88'],
+    cssTarget: ['chrome88', 'safari15', 'firefox90', 'edge88'],
+  },
   preview: { port: 5181, strictPort: true, host: true },
 });

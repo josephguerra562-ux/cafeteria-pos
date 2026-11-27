@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Download, Printer, Receipt, ShoppingBasket, TicketPercent, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { useTienda } from '../lib/store';
+import { useVentasRango } from '../lib/ventas';
 import { descargarArchivo, dinero, fecha, hora, inicioDelDia, NOMBRE_METODO, NOMBRE_TIPO, numeroComprobante, r2, totalLinea } from '../lib/calculos';
 import type { MetodoPago, TipoPedido } from '../lib/tipos';
 import { resumirVentas } from '../components/Recibo';
@@ -20,7 +21,6 @@ function desdeFechaInput(s: string) {
 }
 
 export function Reportes() {
-  const ventas = useTienda((s) => s.ventas);
   const productos = useTienda((s) => s.productos);
   const categorias = useTienda((s) => s.categorias);
   const imprimirCierre = useTienda((s) => s.imprimirCierre);
@@ -52,35 +52,50 @@ export function Reportes() {
     }
   }, [rango, otroDesde, otroHasta]);
 
-  const lista = useMemo(() => ventas.filter((v) => v.fecha >= desde && v.fecha < hasta), [ventas, desde, hasta]);
-  const anterior = useMemo(() => ventas.filter((v) => v.fecha >= desde - (hasta - desde) && v.fecha < desde), [ventas, desde, hasta]);
+  const { ventas: lista, cargando } = useVentasRango(desde, hasta);
+  const { ventas: anterior } = useVentasRango(desde - (hasta - desde), desde);
   const r = useMemo(() => resumirVentas(lista), [lista]);
   const rAnt = useMemo(() => resumirVentas(anterior), [anterior]);
   const pagadas = lista.filter((v) => v.estado === 'pagado');
   const ticket = r.pedidos ? r2(r.total / r.pedidos) : 0;
 
   const porHora = useMemo(() => {
-    const horas = Array.from({ length: 16 }, (_, i) => ({ h: i + 6, total: 0, n: 0 }));
+    const total = new Array<number>(24).fill(0);
+    const n = new Array<number>(24).fill(0);
+    let desdeH = 6;
+    let hastaH = 21;
     for (const v of pagadas) {
       const h = new Date(v.fecha).getHours();
-      const b = horas.find((x) => x.h === h) ?? (h < 6 ? horas[0] : horas[horas.length - 1]);
-      b.total += v.totales.total;
-      b.n++;
+      total[h] += v.totales.total;
+      n[h]++;
+      if (h < desdeH) desdeH = h;
+      if (h > hastaH) hastaH = h;
     }
-    return horas.map((x) => ({ etiqueta: `${x.h}h`, valor: r2(x.total), detalle: `${x.h}:00 – ${x.h}:59 · ${x.n} pedidos · ${dinero(x.total)}` }));
+    // Se muestra de 6:00 a 21:59, o más si hubo ventas fuera de ese horario
+    const out: { etiqueta: string; valor: number; detalle: string }[] = [];
+    for (let h = desdeH; h <= hastaH; h++) out.push({ etiqueta: `${h}h`, valor: r2(total[h]), detalle: `${h}:00 – ${h}:59 · ${n[h]} pedidos · ${dinero(total[h])}` });
+    return out;
   }, [pagadas]);
 
   const porDia = useMemo(() => {
     if (dias <= 1) return [];
+    // Una sola pasada por las ventas (rápido aunque el rango sea de un año)
+    const cubetas = new Map<number, { n: number; total: number }>();
+    for (const v of pagadas) {
+      const dia = inicioDelDia(v.fecha);
+      const c = cubetas.get(dia) ?? { n: 0, total: 0 };
+      c.n++;
+      c.total += v.totales.total;
+      cubetas.set(dia, c);
+    }
     const out: { etiqueta: string; valor: number; detalle: string }[] = [];
-    for (let t = desde; t < hasta; t += DIA) {
-      const del = pagadas.filter((v) => v.fecha >= t && v.fecha < t + DIA);
-      const total = del.reduce((s, v) => s + v.totales.total, 0);
+    for (let t = desde; t < hasta; t = inicioDelDia(t + DIA + 3_600_000)) {
+      const c = cubetas.get(t) ?? { n: 0, total: 0 };
       const d = new Date(t);
       out.push({
         etiqueta: dias <= 7 ? d.toLocaleDateString('es-EC', { weekday: 'short' }).replace('.', '') : String(d.getDate()),
-        valor: r2(total),
-        detalle: `${d.toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'short' })} · ${del.length} pedidos · ${dinero(total)}`,
+        valor: r2(c.total),
+        detalle: `${d.toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'short' })} · ${c.n} pedidos · ${dinero(c.total)}`,
       });
     }
     return out;
@@ -107,8 +122,8 @@ export function Reportes() {
   }, [pagadas, productos, categorias]);
 
   const top = useMemo(() => {
-    const porNombre = new Map(productos.map((p) => [p.nombre, p]));
-    return r.productos.slice(0, 8).map((x) => ({ ...x, producto: porNombre.get(x.nombre) }));
+    const porId = new Map(productos.map((p) => [p.id, p]));
+    return r.productos.slice(0, 8).map((x) => ({ ...x, producto: porId.get(x.id) }));
   }, [r, productos]);
 
   const exportar = () => {
@@ -143,7 +158,7 @@ export function Reportes() {
         <button className="boton" onClick={exportar} disabled={lista.length === 0}>
           <Download size={18} /> Exportar a Excel (CSV)
         </button>
-        <button className="boton primario" onClick={() => imprimirCierre(desde, hasta, titulo)}>
+        <button className="boton primario" onClick={() => imprimirCierre(lista, titulo)} disabled={cargando}>
           <Printer size={18} /> Imprimir cierre de caja
         </button>
       </div>
@@ -182,7 +197,9 @@ export function Reportes() {
         <Kpi etiqueta="Descuentos dados" icono={<TicketPercent size={16} />} valor={dinero(r.descuentos)} nota={`IVA cobrado: ${dinero(r.iva)}`} />
       </div>
 
-      {r.pedidos === 0 ? (
+      {cargando ? (
+        <div className="tarjeta cargando-datos">Leyendo ventas anteriores…</div>
+      ) : r.pedidos === 0 ? (
         <div className="tarjeta pedido-vacio" style={{ minHeight: 240 }}>
           <div className="icono">
             <Receipt size={28} />
@@ -206,7 +223,7 @@ export function Reportes() {
             <h3>Productos más vendidos</h3>
             <div className="ranking">
               {top.map((p, i) => (
-                <div className="ranking-fila" key={p.nombre}>
+                <div className="ranking-fila" key={p.id}>
                   <span className="pos">{i + 1}</span>
                   <div className="miniatura">{p.producto ? <ImagenProducto foto={p.producto.foto} arte={p.producto.arte} tono={p.producto.tono} nombre={p.nombre} /> : null}</div>
                   <div style={{ minWidth: 0 }}>
@@ -269,7 +286,7 @@ function Kpi({ etiqueta, valor, nota, icono, destacado, actual, previo }: { etiq
 }
 
 function BarrasH({ datos, total }: { datos: { nombre: string; valor: number }[]; total: number }) {
-  const max = Math.max(...datos.map((d) => d.valor), 0.01);
+  const max = datos.reduce((m, d) => Math.max(m, d.valor), 0.01);
   return (
     <div className="barras-h">
       {datos.map((d) => (
@@ -295,7 +312,7 @@ function GraficoColumnas({ datos }: { datos: { etiqueta: string; valor: number; 
   const W = 720;
   const H = 230;
   const m = { arriba: 12, abajo: 26, izq: 52, der: 8 };
-  const max = Math.max(...datos.map((d) => d.valor), 1);
+  const max = datos.reduce((m, d) => Math.max(m, d.valor), 1);
   // Escala "redonda" para las líneas guía
   const paso = (() => {
     const bruto = max / 4;

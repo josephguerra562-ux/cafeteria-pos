@@ -1,0 +1,88 @@
+# Auditoría de Cafetería POS — 27/11/2026
+
+Objetivo: que la app corra fluida en tablets y celulares de gama media o con varios años, con pocos recursos, y quede pulida antes de publicarla.
+
+## Resultados medidos (misma PC, antes → después)
+
+| Medida | Antes | Después |
+|---|---|---|
+| Código que el equipo descarga y lee al abrir | 365 KB (109 KB comprimido) | **123 KB (41 KB comprimido)**, −66 % |
+| Tipografía guardada para usar sin internet | 3 archivos, 57 KB | 1 archivo, 27 KB |
+| Elementos en la pantalla de ventas | 2.349 | **~970** |
+| Tocar "+" en tablet (promedio / peor caso) | 9,1 ms / 28 ms | **4,4 ms / 11 ms** |
+| Tocar "+" en celular (promedio) | — | 2,6 ms |
+| Abrir "Personalizar" | 22 ms | 10–14 ms |
+| Memoria con 1 año de ventas (20.000) | **89 MB** | **7–12 MB** |
+| Abrir la app con 1 año de ventas | leía las 20.000 ventas (0,5 s aquí; 3–5 s en tablet vieja) | lee solo los últimos 62 días |
+
+En una tablet antigua todo es unas 6–10 veces más lento que en esta PC. Los tiempos de antes (~60–280 ms por toque) ya se sentían lentos; los de ahora (~25–100 ms) no.
+
+## Qué se encontró y qué se corrigió
+
+### Rendimiento
+1. **React (55 % del código) → Preact**: se programa igual pero pesa ~4 KB en vez de ~60 KB comprimidos.
+2. **Dibujos de productos**: cada uno tenía ~35 piezas vectoriales. Ahora cada dibujo se convierte una sola vez en una imagen y se reutiliza.
+3. **Al tocar "+" se redibujaban las 51 tarjetas**. Ahora solo se redibuja la tarjeta que cambió y la línea del pedido.
+4. **Historial de ventas completo en memoria**: después de un año eran 89 MB. Ahora quedan en memoria solo los últimos 62 días. Lo antiguo se lee por fecha solo cuando se pide (reportes con fechas viejas o búsqueda por número de comprobante).
+5. **Guardado en cada toque**: tocar "+" diez veces seguidas eran diez escrituras. Ahora se agrupan cada 0,4 s. Si la app se cierra o pasa a segundo plano, se guarda al instante. La venta, el stock y la numeración siempre se guardan de inmediato.
+6. **Pantallas de gestión** (Pedidos, Productos, Reportes, Ajustes): se cargan recién cuando se abren.
+7. **Efectos que hacen trabajar la tarjeta gráfica**: se quitaron el desenfoque detrás de las ventanas, las sombras de los dibujos y el filtro gris.
+8. **Tarjetas fuera de la pantalla**: el navegador ya no las dibuja hasta que se hace desplazamiento.
+9. **Panel del pedido y cuadrícula de productos** se calculan por separado en tablet/PC, y el recálculo bajó a la mitad.
+10. **Gráfico "Ventas por día"**: recorría las ventas una vez por cada día. Ahora hace una sola pasada.
+11. **Fotos subidas**: se reducen a 400 px, lo que da archivos más livianos.
+
+### Errores corregidos
+1. **Doble cobro**: tocar "Confirmar pago" dos veces muy rápido podía registrar una segunda venta vacía de $0. Ahora es imposible.
+2. **Pedido fantasma**: si la app se cerraba justo después de cobrar, el pedido ya pagado podía reaparecer en el carrito. Ahora el carrito vacío se guarda en el acto.
+3. **Numeración repetida**: si los ajustes quedaban atrás, la app podía reutilizar un número de comprobante. Ahora nunca baja del mayor número guardado.
+4. **Ventas duplicadas** la primera vez que se abría la app (se iniciaba dos veces).
+5. **Ventas de ejemplo con hora futura** si se abría la app de madrugada.
+6. **Botón "Atrás" de Android**: salía de la app aunque hubiera una ventana abierta. Ahora cierra solo la ventana de arriba (o el panel del pedido).
+7. **Tecla Esc con dos ventanas abiertas**: cerraba las dos. Ahora cierra solo la de arriba.
+8. **Mesa al cambiar el tipo de pedido**: el campo se pasaba de "En local" a "Para llevar". Ahora se limpia.
+9. **Editar la cantidad en "Personalizar"** no revisaba el stock. Ahora sí.
+10. **Números con miles** ("1.234,50") se leían mal. Corregido.
+11. **"Ventas por hora"**: las ventas antes de las 6:00 o después de las 22:00 se sumaban en la primera o la última barra. Ahora el rango de horas se ajusta solo.
+12. **Productos con el mismo nombre** se mezclaban en el ranking. Ahora se agrupan por producto.
+13. **Si falla el guardado** (por ejemplo, sin espacio en el equipo), antes no avisaba. Ahora muestra un aviso.
+14. **Si una pantalla falla al abrir**, antes quedaba en blanco. Ahora aparece un botón "Recargar" y los datos quedan a salvo.
+
+### Compatibilidad con equipos antiguos
+- Funciona en **Android con Chrome 88 o superior** (desde 2021) y en **iPad/iPhone con iOS 15 o superior** (iPad Air 2, iPad mini 4, iPhone 6s/7).
+- Se quitaron funciones que no existen en navegadores viejos (`structuredClone`) y se agregaron respaldos para la altura de pantalla.
+- La app pide al navegador **no borrar los datos** aunque el equipo se quede sin espacio.
+
+### Uso táctil y detalles
+- En celulares el botón "+" es una barra ancha y los nombres ya no se cortan.
+- Los botones de cantidad y los pequeños son más grandes (40 px).
+- El color de "presionado" ya no se queda pegado en pantallas táctiles.
+- Los textos grises son más oscuros para leerse mejor en pantallas económicas.
+- Si el equipo tiene activado "reducir animaciones", la app lo respeta.
+- Hay una **pantalla de carga** inmediata ("Abriendo la caja…") mientras abre.
+- La app **abre al instante desde la copia guardada**, aunque el WiFi esté lento.
+- Cuando hay una versión nueva aparece el botón "Versión nueva lista · Tocar para actualizar". No se recarga sola para no cortar una venta.
+- La **campana avisa si pasaron 7 días sin respaldo**. En Ajustes se ve la fecha del último respaldo y el espacio usado.
+- En Pedidos se puede **buscar cualquier comprobante por número**, aunque sea de hace un año.
+
+## Pruebas hechas
+Todo se probó en la versión final: con 20.000 ventas simuladas (1 año), en tamaño tablet (1024×768) y en celular (375×812).
+- Vender, personalizar, cobrar y el doble toque en cobrar.
+- Botón Atrás y tecla Esc.
+- Buscar un comprobante de hace un año y anularlo.
+- Reportes de hace 10 meses (1.684 ventas).
+- Productos (casillas, listas, escritura), Ajustes, pantallas por partes y aviso de versión nueva.
+- Uso sin internet.
+- Actualización de una base de datos de la versión anterior.
+
+Sin errores en la consola.
+
+## Lo que falta (funciones nuevas para decidir)
+1. **Apertura y cierre de caja**: fondo inicial, retiros, y efectivo esperado contra contado.
+2. **Pago mixto**: parte en efectivo y parte con tarjeta.
+3. **PIN de administrador** para anular ventas, cambiar precios y borrar datos (evita fraudes).
+4. **Propinas** en el cobro.
+5. **Inventario de insumos por receta** (café en gramos, leche en ml).
+6. **Varias tablets con los mismos datos**: necesita un servidor, porque hoy cada equipo guarda lo suyo.
+7. **Factura electrónica del SRI**.
+8. **Impresión directa en impresora térmica Bluetooth** desde Android (por ejemplo, con la app RawBT).

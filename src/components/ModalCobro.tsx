@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banknote, Check, ChevronDown, CreditCard, Delete, Landmark, Printer, Plus } from 'lucide-react';
 import { useTienda } from '../lib/store';
 import { calcularTotales, contarUnidades, dinero, leerNumero, NOMBRE_TIPO, numeroComprobante, r2, totalLinea, cuantos } from '../lib/calculos';
@@ -57,9 +57,13 @@ export function ModalCobro({ onCerrar, onTerminado }: { onCerrar: () => void; on
     return () => window.removeEventListener('keydown', fn);
   }, [metodo, venta]);
 
+  // Evita cobrar dos veces si se toca el botón muy rápido
+  const yaCobrado = useRef(false);
   const confirmar = () => {
-    if (!puede) return;
+    if (!puede || yaCobrado.current) return;
     const v = cobrar({ metodo, recibido, cambio: metodo === 'efectivo' ? cambio : 0, referencia: referencia.trim() }, cliente);
+    if (!v) return;
+    yaCobrado.current = true;
     setVenta(v);
     if (ajustes.imprimirAlCobrar) imprimirVenta(v);
   };

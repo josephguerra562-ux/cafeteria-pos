@@ -1,6 +1,7 @@
-// Service worker: guarda la app en el dispositivo para abrirla sin internet.
+// Service worker: guarda la app en el dispositivo para abrirla al instante y sin internet.
 const CACHE = 'cafeteria-pos-__VERSION__';
 const ARCHIVOS = [] /*__ARCHIVOS__*/;
+const OPC = { ignoreVary: true };
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)));
@@ -8,7 +9,14 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
+  // Se conserva también la versión anterior, para que una pantalla ya abierta pueda terminar de cargar sus partes
+  e.waitUntil(
+    caches.keys().then((ks) => {
+      const propias = ks.filter((k) => k.startsWith('cafeteria-pos-')).sort();
+      const conservar = new Set([CACHE, ...propias.filter((k) => k !== CACHE).slice(-1)]);
+      return Promise.all(ks.filter((k) => !conservar.has(k)).map((k) => caches.delete(k)));
+    }),
+  );
   self.clients.claim();
 });
 
@@ -16,13 +24,20 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (req.mode === 'navigate') {
-    // La página: primero internet (para recibir actualizaciones); si no hay, la copia guardada
-    e.respondWith(fetch(req).catch(() => caches.match('./index.html', { ignoreVary: true }).then((r) => r || caches.match('./', { ignoreVary: true }))));
+    // La app abre al instante desde la copia guardada (aunque el WiFi esté lento o caído).
+    // Las versiones nuevas llegan solas: el navegador revisa sw.js y descarga la nueva copia.
+    e.respondWith(
+      caches
+        .open(CACHE)
+        .then((c) => c.match('./index.html', OPC))
+        .then((r) => r || fetch(req))
+        .catch(() => caches.match('./index.html', OPC)),
+    );
     return;
   }
-  // Archivos (JS, CSS, fuentes, íconos): la copia guardada y, si no existe, internet
+  // Archivos (JS, CSS, fuente, íconos): la copia guardada y, si no existe, internet
   e.respondWith(
-    caches.match(req, { ignoreVary: true }).then(
+    caches.match(req, OPC).then(
       (hit) =>
         hit ||
         fetch(req).then((r) => {

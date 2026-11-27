@@ -1,8 +1,10 @@
-import { useId, type ReactNode } from 'react';
+import { memo, type ReactElement, type ReactNode } from 'react';
 import type { Arte } from '../lib/tipos';
 
 /* Ilustraciones vectoriales propias de bebidas y comidas.
-   Se usan cuando el producto aún no tiene una foto subida. */
+   Se usan cuando el producto aún no tiene una foto subida.
+   Rendimiento: cada dibujo se convierte UNA sola vez en una imagen (data URL) y se
+   reutiliza; así la pantalla tiene 1 elemento por dibujo en vez de ~35. */
 
 function rgb(h: string): [number, number, number] {
   const n = parseInt(h.replace('#', ''), 16);
@@ -591,19 +593,52 @@ function degradados(arte: Arte, t: string, id: string): ReactNode {
   );
 }
 
-export function Ilustracion({ arte, tono, className }: { arte: Arte; tono?: string; className?: string }) {
-  const id = 'i' + useId().replace(/[^a-zA-Z0-9]/g, '');
-  const t = tono || TONO_DEFECTO[arte] || '#6b3f26';
-  return (
-    <svg viewBox="0 0 120 120" className={className} aria-hidden="true">
-      {degradados(arte, t, id)}
-      {dibujar(arte, t, id)}
-    </svg>
-  );
+/* ───────── Conversión a imagen ───────── */
+
+function nombreAtributo(k: string): string {
+  return k === 'viewBox' ? k : k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
 }
 
-/** Foto del producto si existe; si no, su ilustración */
-export function ImagenProducto({ foto, arte, tono, nombre, className }: { foto?: string; arte: Arte; tono?: string; nombre: string; className?: string }) {
-  if (foto) return <img src={foto} alt={nombre} className={className} draggable={false} />;
-  return <Ilustracion arte={arte} tono={tono} className={className} />;
+function escapar(v: string): string {
+  return v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
+
+/** Convierte los elementos del dibujo en texto SVG (sin montarlos en pantalla) */
+function aTexto(n: ReactNode): string {
+  if (n === null || n === undefined || typeof n === 'boolean') return '';
+  if (typeof n === 'string' || typeof n === 'number') return escapar(String(n));
+  if (Array.isArray(n)) return n.map(aTexto).join('');
+  const { type, props } = n as ReactElement<Record<string, unknown>>;
+  if (typeof type === 'function') return aTexto((type as (p: unknown) => ReactNode)(props));
+  if (typeof type !== 'string') return aTexto(props.children as ReactNode);
+  let atributos = '';
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'children' || v === undefined || v === null || v === false) continue;
+    atributos += ` ${nombreAtributo(k)}="${escapar(String(v))}"`;
+  }
+  return `<${type}${atributos}>${aTexto(props.children as ReactNode)}</${type}>`;
+}
+
+const cache = new Map<string, string>();
+
+export function urlIlustracion(arte: Arte, tono?: string): string {
+  const t = tono || TONO_DEFECTO[arte] || '#6b3f26';
+  const clave = arte + t;
+  let url = cache.get(clave);
+  if (!url) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">${aTexto(degradados(arte, t, 'i'))}${aTexto(dibujar(arte, t, 'i'))}</svg>`;
+    url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    cache.set(clave, url);
+  }
+  return url;
+}
+
+export const Ilustracion = memo(function Ilustracion({ arte, tono, className }: { arte: Arte; tono?: string; className?: string }) {
+  return <img src={urlIlustracion(arte, tono)} alt="" className={className ? `ilus ${className}` : 'ilus'} draggable={false} decoding="async" />;
+});
+
+/** Foto del producto si existe; si no, su ilustración */
+export const ImagenProducto = memo(function ImagenProducto({ foto, arte, tono, nombre, className }: { foto?: string; arte: Arte; tono?: string; nombre: string; className?: string }) {
+  if (foto) return <img src={foto} alt={nombre} className={className} draggable={false} decoding="async" />;
+  return <Ilustracion arte={arte} tono={tono} className={className} />;
+});

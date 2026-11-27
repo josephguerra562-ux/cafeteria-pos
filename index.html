@@ -9,11 +9,26 @@
     <link rel="apple-touch-icon" href="./icono-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Cafetería POS" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
     <title>Cafetería POS</title>
+    <style>
+      /* Pantalla de carga: se ve al instante, antes de que el equipo termine de leer la app */
+      html, body { margin: 0; background: #f3eedd; }
+      .arranque { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-family: system-ui, sans-serif; color: #1b5236; }
+      .arranque svg { width: 64px; height: 64px; animation: latir 1.2s ease-in-out infinite; }
+      @keyframes latir { 50% { transform: scale(0.92); opacity: 0.7; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="arranque">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#1b5236" /><path d="M14 21 h17 v6 a8.5 8.5 0 0 1 -17 0 z" fill="#f5f1e3" /><path d="M31 22.5 h2 a3.5 3.5 0 0 1 0 7 h-2.6" fill="none" stroke="#f5f1e3" stroke-width="2.2" /><path d="M22.5 18 c-3 -3 -1 -7.5 4 -8.5 c1 5 -1 8 -4 8.5 z" fill="#a9cfb4" /></svg>
+        <b>Abriendo la caja…</b>
+      </div>
+    </div>
     <div id="zona-impresion"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

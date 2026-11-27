@@ -1,12 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Ban, Banknote, ChefHat, CircleCheck, ClipboardList, CreditCard, Landmark, PackageCheck, Printer, Search, Sparkles, X } from 'lucide-react';
 import { useTienda } from '../lib/store';
+import { useVentasRango } from '../lib/ventas';
+import { ventaPorNumero } from '../lib/db';
 import { dinero, fecha, hora, inicioDelDia, NOMBRE_METODO, NOMBRE_PREPARACION, NOMBRE_TIPO, numeroComprobante } from '../lib/calculos';
 import type { EstadoPreparacion, MetodoPago, Venta } from '../lib/tipos';
 import { Modal } from '../components/comunes';
 import { Recibo } from '../components/Recibo';
 
-type Rango = 'hoy' | 'ayer' | '7d' | 'todo';
+type Rango = 'hoy' | 'ayer' | '7d' | '30d';
 type FiltroEstado = 'todos' | EstadoPreparacion | 'anulado';
 
 const DIA = 86_400_000;
@@ -15,19 +17,31 @@ const ICONO_PREP: Record<EstadoPreparacion, typeof ChefHat> = { preparando: Chef
 const SIGUIENTE: Record<EstadoPreparacion, EstadoPreparacion> = { preparando: 'listo', listo: 'entregado', entregado: 'preparando' };
 
 export function Pedidos() {
-  const ventas = useTienda((s) => s.ventas);
   const cambiarPreparacion = useTienda((s) => s.cambiarPreparacion);
+  const version = useTienda((s) => s.versionVentas);
   const [rango, setRango] = useState<Rango>('hoy');
   const [estado, setEstado] = useState<FiltroEstado>('todos');
   const [busqueda, setBusqueda] = useState('');
   const [limite, setLimite] = useState(60);
   const [detalle, setDetalle] = useState<string | null>(null);
 
-  const enRango = useMemo(() => {
-    const hoy = inicioDelDia();
-    const [desde, hasta] = rango === 'hoy' ? [hoy, Infinity] : rango === 'ayer' ? [hoy - DIA, hoy] : rango === '7d' ? [hoy - 6 * DIA, Infinity] : [0, Infinity];
-    return ventas.filter((v) => v.fecha >= desde && v.fecha < hasta);
-  }, [ventas, rango]);
+  const hoy = inicioDelDia();
+  const [desde, hasta] = rango === 'hoy' ? [hoy, Infinity] : rango === 'ayer' ? [hoy - DIA, hoy] : rango === '7d' ? [hoy - 6 * DIA, Infinity] : [hoy - 29 * DIA, Infinity];
+  const { ventas: enRango } = useVentasRango(desde, hasta);
+
+  // Buscar un comprobante por número en TODO el historial (aunque sea antiguo)
+  const numeroBuscado = /^\d{1,9}$/.test(busqueda.trim()) ? parseInt(busqueda.trim(), 10) : null;
+  const [encontrada, setEncontrada] = useState<Venta | null>(null);
+  useEffect(() => {
+    if (numeroBuscado === null) return setEncontrada(null);
+    let vigente = true;
+    ventaPorNumero(numeroBuscado)
+      .then((v) => vigente && setEncontrada(v ?? null))
+      .catch(() => vigente && setEncontrada(null));
+    return () => {
+      vigente = false;
+    };
+  }, [numeroBuscado, version]);
 
   const conteo = useMemo(() => {
     const c: Record<FiltroEstado, number> = { todos: enRango.length, preparando: 0, listo: 0, entregado: 0, anulado: 0 };
@@ -37,19 +51,21 @@ export function Pedidos() {
 
   const lista = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return enRango
+    const base = encontrada && !enRango.some((v) => v.id === encontrada.id) ? [...enRango, encontrada] : enRango;
+    return base
       .filter((v) => {
         if (estado === 'anulado' && v.estado !== 'anulado') return false;
         if (estado !== 'todos' && estado !== 'anulado' && (v.estado === 'anulado' || v.preparacion !== estado)) return false;
         if (!q) return true;
+        if (numeroBuscado !== null && v.numero === numeroBuscado) return true;
         return numeroComprobante(v.numero).includes(q) || v.cliente.toLowerCase().includes(q) || v.mesa.toLowerCase().includes(q) || v.lineas.some((l) => l.nombre.toLowerCase().includes(q));
       })
       .sort((a, b) => b.fecha - a.fecha);
-  }, [enRango, estado, busqueda]);
+  }, [enRango, estado, busqueda, encontrada, numeroBuscado]);
 
   const cobradas = lista.filter((v) => v.estado === 'pagado');
   const total = cobradas.reduce((s, v) => s + v.totales.total, 0);
-  const ventaDetalle = ventas.find((v) => v.id === detalle) ?? null;
+  const ventaDetalle = lista.find((v) => v.id === detalle) ?? (encontrada?.id === detalle ? encontrada : null);
 
   return (
     <div className="pagina">
@@ -66,7 +82,7 @@ export function Pedidos() {
               ['hoy', 'Hoy'],
               ['ayer', 'Ayer'],
               ['7d', 'Últimos 7 días'],
-              ['todo', 'Todo'],
+              ['30d', 'Últimos 30 días'],
             ] as [Rango, string][]
           ).map(([id, n]) => (
             <button key={id} className={`pildora ${rango === id ? 'activa' : ''}`} onClick={() => setRango(id)}>
@@ -81,7 +97,7 @@ export function Pedidos() {
       <div className="barra-filtros">
         <label className="buscador">
           <Search size={18} color="var(--verde-700)" />
-          <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar por número, cliente, mesa o producto…" />
+          <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="N.º de comprobante, cliente, mesa o producto…" />
           {busqueda && (
             <button className="mini-boton" style={{ border: 0 }} onClick={() => setBusqueda('')} aria-label="Borrar búsqueda">
               <X size={16} />
@@ -117,7 +133,7 @@ export function Pedidos() {
                   <div>
                     <div className="numero tabular">#{numeroComprobante(v.numero)}</div>
                     <div className="cuando">
-                      {rango === 'hoy' ? hora(v.fecha) : `${fecha(v.fecha)} · ${hora(v.fecha)}`} · {NOMBRE_TIPO[v.tipo]}
+                      {v.fecha >= hoy ? hora(v.fecha) : `${fecha(v.fecha)} · ${hora(v.fecha)}`} · {NOMBRE_TIPO[v.tipo]}
                       {v.mesa ? ` · ${v.mesa}` : ''}
                       {v.cliente ? ` · ${v.cliente}` : ''}
                     </div>
@@ -132,7 +148,7 @@ export function Pedidos() {
                       title="Tocar para cambiar el estado"
                       onClick={(e) => {
                         e.stopPropagation();
-                        cambiarPreparacion(v.id, SIGUIENTE[v.preparacion]);
+                        cambiarPreparacion(v, SIGUIENTE[v.preparacion]);
                       }}
                     >
                       <Prep size={13} /> {NOMBRE_PREPARACION[v.preparacion]}
@@ -169,7 +185,7 @@ export function Pedidos() {
 }
 
 export function AvisoDemo() {
-  const hayDemo = useTienda((s) => s.ventas.some((v) => v.demo));
+  const hayDemo = useTienda((s) => s.hayDemo);
   const borrarVentasDemo = useTienda((s) => s.borrarVentasDemo);
   const confirmar = useTienda((s) => s.confirmar);
   const avisar = useTienda((s) => s.avisar);
@@ -218,7 +234,7 @@ function DetalleVenta({ venta, onCerrar }: { venta: Venta; onCerrar: () => void 
               className="boton peligro lleno"
               disabled={motivo.trim().length < 3}
               onClick={async () => {
-                await anularVenta(venta.id, motivo.trim());
+                await anularVenta(venta, motivo.trim());
                 setAnulando(false);
               }}
             >
@@ -249,7 +265,7 @@ function DetalleVenta({ venta, onCerrar }: { venta: Venta; onCerrar: () => void 
             {(['preparando', 'listo', 'entregado'] as EstadoPreparacion[]).map((e) => {
               const I = ICONO_PREP[e];
               return (
-                <button key={e} className={venta.preparacion === e ? 'activo' : ''} onClick={() => cambiarPreparacion(venta.id, e)}>
+                <button key={e} className={venta.preparacion === e ? 'activo' : ''} onClick={() => cambiarPreparacion(venta, e)}>
                   <I size={15} /> {NOMBRE_PREPARACION[e]}
                 </button>
               );

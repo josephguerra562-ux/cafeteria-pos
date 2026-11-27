@@ -99,13 +99,15 @@ export function inicioDelDia(d: Date | number = Date.now()): number {
 
 /** Convierte "2,50" o "2.50" en número */
 export function leerNumero(texto: string): number {
-  const limpio = texto.replace(/\s/g, '').replace(',', '.');
+  let limpio = texto.replace(/[\s$]/g, '');
+  // "1.234,50" → 1234.50 ; "2,50" → 2.50 ; "2.50" → 2.50
+  if (limpio.includes(',')) limpio = limpio.replace(/\./g, '').replace(',', '.');
   const n = parseFloat(limpio);
   return Number.isFinite(n) ? n : 0;
 }
 
 /** Reduce una imagen subida a máx. 480 px y la convierte en JPEG liviano */
-export async function reducirImagen(archivo: File, max = 480): Promise<string> {
+export async function reducirImagen(archivo: File, max = 400): Promise<string> {
   const url = URL.createObjectURL(archivo);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -122,7 +124,7 @@ export async function reducirImagen(archivo: File, max = 480): Promise<string> {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.82);
+    return c.toDataURL('image/jpeg', 0.8);
   } finally {
     URL.revokeObjectURL(url);
   }

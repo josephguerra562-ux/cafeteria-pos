@@ -119,6 +119,11 @@ function ListaProductos() {
   );
 }
 
+/** Copia profunda (compatible con navegadores antiguos) */
+function clonar<T>(x: T): T {
+  return JSON.parse(JSON.stringify(x)) as T;
+}
+
 const ARTES = Object.keys(NOMBRE_ARTE).filter((a) => a !== 'granos') as Arte[];
 
 function FormProducto({ producto, categoriaInicial, onCerrar }: { producto: Producto | null; categoriaInicial?: string; onCerrar: () => void }) {
@@ -436,7 +441,7 @@ function EditorOpciones() {
   const grupos = useTienda((s) => s.ajustes.gruposMod);
   const guardarAjustes = useTienda((s) => s.guardarAjustes);
   const avisar = useTienda((s) => s.avisar);
-  const [borrador, setBorrador] = useState<GrupoMod[]>(() => structuredClone(grupos));
+  const [borrador, setBorrador] = useState<GrupoMod[]>(() => clonar(grupos));
   const [precios, setPrecios] = useState<Record<string, string>>(() => {
     const m: Record<string, string> = {};
     for (const g of grupos) for (const o of g.opciones) m[`${g.id}/${o.id}`] = o.precio ? String(o.precio).replace('.', ',') : '';
@@ -455,7 +460,7 @@ function EditorOpciones() {
         return { ...g, nombre: g.nombre.trim(), opciones, defecto };
       });
     await guardarAjustes({ gruposMod: limpio });
-    setBorrador(structuredClone(limpio));
+    setBorrador(clonar(limpio));
     avisar('Opciones guardadas');
   };
 

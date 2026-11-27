@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, ChartColumn, Check, ClipboardList, Coffee, Package, Settings, UserRound } from 'lucide-react';
+import { Bell, ChartColumn, Check, ClipboardList, Coffee, DatabaseBackup, Package, Settings, UserRound } from 'lucide-react';
 import { alertasStock, useTienda } from '../lib/store';
 import { dinero, fechaLarga, inicioDelDia, cuantos } from '../lib/calculos';
 import type { Vista } from '../lib/tipos';
@@ -41,7 +41,13 @@ export function Encabezado() {
     return { n: deHoy.length, total: deHoy.reduce((s, v) => s + v.totales.total, 0) };
   }, [ventas]);
 
-  const alertas = alertasStock(productos);
+  const alertas = useMemo(() => alertasStock(productos), [productos]);
+  // Recordatorio de respaldo: si hay ventas reales y no se respalda hace 7 días o más
+  const ultimoRespaldo = useTienda((s) => s.ultimoRespaldo);
+  const hayVentasReales = useMemo(() => ventas.some((v) => !v.demo), [ventas]);
+  const diasSinRespaldo = ultimoRespaldo ? Math.floor((Date.now() - ultimoRespaldo) / 86_400_000) : null;
+  const pedirRespaldo = hayVentasReales && (diasSinRespaldo === null || diasSinRespaldo >= 7);
+  const totalAvisos = alertas.length + (pedirRespaldo ? 1 : 0);
   const [verAlertas, setVerAlertas] = useState(false);
   const [verCajeros, setVerCajeros] = useState(false);
   const refAlertas = useClicFuera(verAlertas, () => setVerAlertas(false));
@@ -75,10 +81,27 @@ export function Encabezado() {
         <div style={{ position: 'relative' }} ref={refAlertas}>
           <button className="boton-icono" aria-label="Avisos de inventario" onClick={() => setVerAlertas((v) => !v)}>
             <Bell size={20} />
-            {alertas.length > 0 && <span className="punto-contador">{alertas.length}</span>}
+            {totalAvisos > 0 && <span className="punto-contador">{totalAvisos}</span>}
           </button>
           {verAlertas && (
             <div className="menu-flotante" style={{ width: 300 }}>
+              {pedirRespaldo && (
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    setVerAlertas(false);
+                    irA('ajustes');
+                  }}
+                >
+                  <span className="avatar" style={{ background: 'var(--ambar-suave)', color: 'var(--ambar)' }}>
+                    <DatabaseBackup size={17} />
+                  </span>
+                  <span style={{ flex: 1 }}>
+                    <b>Descarga un respaldo</b>
+                    <div className="sub">{diasSinRespaldo === null ? 'Aún no has hecho ninguno' : `El último fue hace ${diasSinRespaldo} días`}</div>
+                  </span>
+                </button>
+              )}
               <h4>Inventario por reponer</h4>
               {alertas.length === 0 && <div className="menu-item">Todo en orden 👌</div>}
               {alertas.map((p) => (

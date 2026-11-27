@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Database, Download, MonitorSmartphone, Percent, Plus, Printer, ReceiptText, RotateCcw, Store, Trash2, Upload, Users } from 'lucide-react';
 import { useTienda } from '../lib/store';
-import { calcularTotales, descargarArchivo, leerNumero, numeroComprobante } from '../lib/calculos';
+import { calcularTotales, descargarArchivo, fecha, leerNumero, numeroComprobante } from '../lib/calculos';
+import { contar, espacioUsado } from '../lib/db';
 import type { Venta } from '../lib/tipos';
 import { Interruptor } from '../components/comunes';
 
@@ -18,7 +19,6 @@ window.addEventListener('beforeinstallprompt', (e) => {
 
 export function Ajustes() {
   const ajustes = useTienda((s) => s.ajustes);
-  const ventas = useTienda((s) => s.ventas);
   const guardarAjustes = useTienda((s) => s.guardarAjustes);
   const imprimirVenta = useTienda((s) => s.imprimirVenta);
   const avisar = useTienda((s) => s.avisar);
@@ -33,8 +33,14 @@ export function Ajustes() {
   const [ivaTxt, setIvaTxt] = useState(String(ajustes.ivaPorcentaje));
   const [puedeInstalar, setPuedeInstalar] = useState(!!eventoInstalar);
   const instalada = window.matchMedia('(display-mode: standalone)').matches;
-  const hayDemo = ventas.some((v) => v.demo);
-  const minimoNumero = ventas.length ? Math.max(...ventas.map((v) => v.numero)) + 1 : 1;
+  const hayDemo = useTienda((s) => s.hayDemo);
+  const minimoNumero = useTienda((s) => s.mayorNumero) + 1;
+  const ultimoRespaldo = useTienda((s) => s.ultimoRespaldo);
+  const [espacio, setEspacio] = useState<{ usado: number; total: number } | null>(null);
+  useEffect(() => {
+    void espacioUsado().then(setEspacio);
+  }, []);
+  const diasSinRespaldo = ultimoRespaldo ? Math.floor((Date.now() - ultimoRespaldo) / 86_400_000) : null;
   const [numTxt, setNumTxt] = useState(String(ajustes.siguienteNumero));
 
   useEffect(() => {
@@ -272,13 +278,23 @@ export function Ajustes() {
           </h3>
           <p className="ayuda" style={{ marginTop: 0 }}>
             Todo se guarda en este dispositivo. Descarga un respaldo cada semana (o antes de cambiar de equipo).
+            <br />
+            <b style={{ color: diasSinRespaldo === null || diasSinRespaldo >= 7 ? 'var(--rojo)' : 'var(--verde-700)' }}>
+              {ultimoRespaldo ? `Último respaldo: ${fecha(ultimoRespaldo)} (hace ${diasSinRespaldo === 0 ? 'menos de un día' : diasSinRespaldo === 1 ? '1 día' : `${diasSinRespaldo} días`})` : 'Todavía no has descargado ningún respaldo.'}
+            </b>
+            {espacio && espacio.total > 0 && (
+              <>
+                <br />
+                Espacio usado por la app: {(espacio.usado / 1048576).toFixed(1)} MB
+              </>
+            )}
           </p>
           <div className="acciones-datos">
             <button
               className="boton suave"
-              onClick={() => {
+              onClick={async () => {
                 const hoy = new Date().toISOString().slice(0, 10);
-                descargarArchivo(`respaldo-cafeteria-${hoy}.json`, exportarRespaldo(), 'application/json');
+                descargarArchivo(`respaldo-cafeteria-${hoy}.json`, await exportarRespaldo(), 'application/json');
                 avisar('Respaldo descargado');
               }}
             >
@@ -321,7 +337,8 @@ export function Ajustes() {
             <button
               className="boton peligro"
               onClick={async () => {
-                if (await confirmar({ titulo: '¿Borrar TODAS las ventas?', texto: `Se eliminarán las ${ventas.length} ventas registradas y la numeración vuelve a 000001. El menú y los ajustes se mantienen. No se puede deshacer: descarga un respaldo antes.`, boton: 'Borrar ventas', peligro: true })) {
+                const total = await contar('ventas');
+                if (await confirmar({ titulo: '¿Borrar TODAS las ventas?', texto: `Se eliminarán las ${total} ventas registradas y la numeración vuelve a 000001. El menú y los ajustes se mantienen. No se puede deshacer: descarga un respaldo antes.`, boton: 'Borrar ventas', peligro: true })) {
                   await borrarTodasLasVentas();
                   setNumTxt('1');
                   avisar('Ventas eliminadas', 'info');

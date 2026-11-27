@@ -142,7 +142,7 @@ export interface ResumenCierre {
   iva: number;
   total: number;
   porMetodo: Record<MetodoPago, { n: number; total: number }>;
-  productos: { nombre: string; cantidad: number; total: number }[];
+  productos: { id: string; nombre: string; cantidad: number; total: number }[];
 }
 
 export function resumirVentas(ventas: Venta[]): ResumenCierre {
@@ -157,7 +157,7 @@ export function resumirVentas(ventas: Venta[]): ResumenCierre {
     porMetodo: { efectivo: { n: 0, total: 0 }, tarjeta: { n: 0, total: 0 }, transferencia: { n: 0, total: 0 } },
     productos: [],
   };
-  const prods = new Map<string, { nombre: string; cantidad: number; total: number }>();
+  const prods = new Map<string, { id: string; nombre: string; cantidad: number; total: number }>();
   for (const v of ventas) {
     if (v.estado === 'anulado') {
       r.anulados++;
@@ -174,7 +174,7 @@ export function resumirVentas(ventas: Venta[]): ResumenCierre {
     // Reparte el descuento del pedido en proporción a cada línea
     const factor = v.totales.bruto > 0 ? (v.totales.bruto - v.totales.descuento) / v.totales.bruto : 1;
     for (const l of v.lineas) {
-      const p = prods.get(l.productoId) ?? { nombre: l.nombre, cantidad: 0, total: 0 };
+      const p = prods.get(l.productoId) ?? { id: l.productoId, nombre: l.nombre, cantidad: 0, total: 0 };
       p.cantidad += l.cantidad;
       p.total += totalLinea(l) * factor;
       prods.set(l.productoId, p);
@@ -185,11 +185,9 @@ export function resumirVentas(ventas: Venta[]): ResumenCierre {
   return r;
 }
 
-function Cierre({ desde, hasta, titulo }: { desde: number; hasta: number; titulo: string }) {
-  const ventas = useTienda((s) => s.ventas);
+function Cierre({ ventas, titulo }: { ventas: Venta[]; titulo: string }) {
   const ajustes = useTienda((s) => s.ajustes);
-  const lista = ventas.filter((v) => v.fecha >= desde && v.fecha < hasta);
-  const r = resumirVentas(lista);
+  const r = resumirVentas(ventas);
   const n = ajustes.negocio;
   return (
     <div className={`recibo ancho-${ajustes.anchoRecibo}`}>
@@ -244,7 +242,7 @@ function Cierre({ desde, hasta, titulo }: { desde: number; hasta: number; titulo
       <div className="sep" />
       <b>Productos vendidos</b>
       {r.productos.map((p) => (
-        <div className="fila" key={p.nombre}>
+        <div className="fila" key={p.id}>
           <span>
             {p.cantidad} x {p.nombre}
           </span>

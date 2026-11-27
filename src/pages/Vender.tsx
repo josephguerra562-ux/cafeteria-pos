@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Bike, ChevronDown, Coffee, ListOrdered, Pause, Percent, Search, ShoppingBag, StickyNote, Trash2, Utensils, ArrowRight, X, SearchX } from 'lucide-react';
 import { estaAgotado, useTienda } from '../lib/store';
 import { calcularTotales, contarUnidades, dinero, NOMBRE_TIPO, numeroComprobante, precioUnitario, totalLinea, cuantos } from '../lib/calculos';
-import type { LineaPedido, Producto, TipoPedido } from '../lib/tipos';
+import type { Arte, LineaPedido, Producto, TipoPedido } from '../lib/tipos';
 import { Ilustracion, ImagenProducto } from '../components/Ilustracion';
-import { Contador, Modal } from '../components/comunes';
+import { Contador, Modal, useCerrarConAtras } from '../components/comunes';
 import { ModalPersonalizar } from '../components/ModalPersonalizar';
 import { ModalDescuento } from '../components/ModalDescuento';
 import { ModalCobro } from '../components/ModalCobro';
@@ -15,26 +15,34 @@ const ICONO_TIPO: Record<TipoPedido, typeof Utensils> = { local: Utensils, lleva
 export function Vender() {
   const [panelAbierto, setPanelAbierto] = useState(false);
   const [personalizar, setPersonalizar] = useState<{ producto: Producto; linea?: LineaPedido } | null>(null);
-  const pedido = useTienda((s) => s.pedido);
-  const ajustes = useTienda((s) => s.ajustes);
-  const unidades = contarUnidades(pedido.lineas);
-  const totales = calcularTotales(pedido, ajustes);
+  // Funciones estables: así las tarjetas no se vuelven a dibujar sin necesidad
+  const abrirPersonalizar = useCallback((producto: Producto) => setPersonalizar({ producto }), []);
+  const editarLinea = useCallback((producto: Producto, linea: LineaPedido) => setPersonalizar({ producto, linea }), []);
+  const cerrarPanel = useCallback(() => setPanelAbierto(false), []);
+  const cerrarPersonalizar = useCallback(() => setPersonalizar(null), []);
 
   return (
     <div className="vender">
-      <Catalogo onPersonalizar={(producto) => setPersonalizar({ producto })} />
-      <PanelPedido abierto={panelAbierto} onCerrar={() => setPanelAbierto(false)} onEditarLinea={(producto, linea) => setPersonalizar({ producto, linea })} />
-
-      {unidades > 0 && !panelAbierto && (
-        <button className="barra-carrito" onClick={() => setPanelAbierto(true)}>
-          <span className="cuenta">{unidades}</span>
-          <span className="texto">Ver pedido</span>
-          <span className="monto tabular">{dinero(totales.total)}</span>
-        </button>
-      )}
-
-      {personalizar && <ModalPersonalizar producto={personalizar.producto} linea={personalizar.linea} onCerrar={() => setPersonalizar(null)} />}
+      <Catalogo onPersonalizar={abrirPersonalizar} />
+      <PanelPedido abierto={panelAbierto} onCerrar={cerrarPanel} onEditarLinea={editarLinea} />
+      {!panelAbierto && <BarraCarrito onAbrir={() => setPanelAbierto(true)} />}
+      {personalizar && <ModalPersonalizar producto={personalizar.producto} linea={personalizar.linea} onCerrar={cerrarPersonalizar} />}
     </div>
+  );
+}
+
+/** Barra flotante del celular: solo ella se actualiza con cada producto agregado */
+function BarraCarrito({ onAbrir }: { onAbrir: () => void }) {
+  const pedido = useTienda((s) => s.pedido);
+  const ajustes = useTienda((s) => s.ajustes);
+  const unidades = contarUnidades(pedido.lineas);
+  if (unidades === 0) return null;
+  return (
+    <button className="barra-carrito" onClick={onAbrir}>
+      <span className="cuenta">{unidades}</span>
+      <span className="texto">Ver pedido</span>
+      <span className="monto tabular">{dinero(calcularTotales(pedido, ajustes).total)}</span>
+    </button>
   );
 }
 
@@ -49,8 +57,6 @@ function Catalogo({ onPersonalizar }: { onPersonalizar: (p: Producto) => void })
   const categorias = useTienda((s) => s.categorias);
   const productos = useTienda((s) => s.productos);
   const lineas = useTienda((s) => s.pedido.lineas);
-  const agregar = useTienda((s) => s.agregar);
-  const avisar = useTienda((s) => s.avisar);
   const [categoria, setCategoria] = useState<string>('todos');
   const [busqueda, setBusqueda] = useState('');
   const refBuscar = useRef<HTMLInputElement>(null);
@@ -90,7 +96,11 @@ function Catalogo({ onPersonalizar }: { onPersonalizar: (p: Producto) => void })
     }
     return m;
   }, [productos]);
-  const hayReponer = [...resumenCat.values()].some((r) => r.reponer);
+  const hayReponer = useMemo(() => [...resumenCat.values()].some((r) => r.reponer), [resumenCat]);
+  const elegirCategoria = useCallback((id: string) => {
+    setCategoria(id);
+    setBusqueda('');
+  }, []);
 
   return (
     <section className="catalogo">
@@ -107,23 +117,10 @@ function Catalogo({ onPersonalizar }: { onPersonalizar: (p: Producto) => void })
       </label>
 
       <div className="tira-categorias" role="tablist" aria-label="Categorías">
-        <TarjetaCategoria activa={categoria === 'todos' && !busqueda} nombre="Todo el menú" cuenta={productos.length} reponer={hayReponer} arte={<Ilustracion arte="granos" className="arte" />} onClick={() => { setCategoria('todos'); setBusqueda(''); }} />
+        <TarjetaCategoria id="todos" activa={categoria === 'todos' && !busqueda} nombre="Todo el menú" cuenta={productos.length} reponer={hayReponer} arte="granos" onElegir={elegirCategoria} />
         {categorias.map((c) => {
           const r = resumenCat.get(c.id) ?? { n: 0, reponer: false };
-          return (
-            <TarjetaCategoria
-              key={c.id}
-              activa={categoria === c.id && !busqueda}
-              nombre={c.nombre}
-              cuenta={r.n}
-              reponer={r.reponer}
-              arte={<Ilustracion arte={c.arte} className="arte" />}
-              onClick={() => {
-                setCategoria(c.id);
-                setBusqueda('');
-              }}
-            />
-          );
+          return <TarjetaCategoria key={c.id} id={c.id} activa={categoria === c.id && !busqueda} nombre={c.nombre} cuenta={r.n} reponer={r.reponer} arte={c.arte} onElegir={elegirCategoria} />;
         })}
       </div>
 
@@ -134,59 +131,57 @@ function Catalogo({ onPersonalizar }: { onPersonalizar: (p: Producto) => void })
             <p>No encontramos productos{busqueda ? ` para "${busqueda}"` : ' en esta categoría'}.</p>
           </div>
         )}
-        {visibles.map((p) => {
-          const agotado = estaAgotado(p);
-          const bajo = !agotado && p.controlStock && p.stock <= p.stockMinimo;
-          const cant = enPedido.get(p.id) ?? 0;
-          return (
-            <article key={p.id} className={`tarjeta-producto ${agotado ? 'agotado' : ''} ${cant ? 'en-pedido' : ''}`}>
-              <button
-                className="foto"
-                onClick={() => (agotado ? avisar(`${p.nombre} no está disponible`, 'error') : onPersonalizar(p))}
-                aria-label={`Personalizar ${p.nombre}`}
-              >
-                <ImagenProducto foto={p.foto} arte={p.arte} tono={p.tono} nombre={p.nombre} />
-              </button>
-              {agotado && <span className="insignia-estado">Agotado</span>}
-              {bajo && <span className="insignia-estado bajo">Quedan {p.stock}</span>}
-              {cant > 0 && <span className="insignia-cantidad">{cant}</span>}
-              <div className="pie">
-                <button className="datos" onClick={() => !agotado && onPersonalizar(p)} disabled={agotado}>
-                  <div className="nombre">{p.nombre}</div>
-                  <div className="precio tabular">{dinero(p.precio)}</div>
-                </button>
-                <button className="boton-mas" disabled={agotado} onClick={() => agregar(p)} aria-label={`Agregar ${p.nombre}`}>
-                  <PlusGrueso />
-                </button>
-              </div>
-            </article>
-          );
-        })}
+        {visibles.map((p) => (
+          <TarjetaProducto key={p.id} p={p} cantidad={enPedido.get(p.id) ?? 0} onPersonalizar={onPersonalizar} />
+        ))}
       </div>
     </section>
   );
 }
 
-function PlusGrueso() {
+/** Tarjeta de producto: solo se vuelve a dibujar si cambia ese producto o su cantidad en el pedido */
+const TarjetaProducto = memo(function TarjetaProducto({ p, cantidad, onPersonalizar }: { p: Producto; cantidad: number; onPersonalizar: (p: Producto) => void }) {
+  const agotado = estaAgotado(p);
+  const bajo = !agotado && p.controlStock && p.stock <= p.stockMinimo;
+  const abrir = () => (agotado ? useTienda.getState().avisar(`${p.nombre} no está disponible`, 'error') : onPersonalizar(p));
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
+    <article className={`tarjeta-producto ${agotado ? 'agotado' : ''} ${cantidad ? 'en-pedido' : ''}`}>
+      <button className="foto" onClick={abrir} aria-label={`Personalizar ${p.nombre}`}>
+        <ImagenProducto foto={p.foto} arte={p.arte} tono={p.tono} nombre={p.nombre} />
+      </button>
+      {agotado && <span className="insignia-estado">Agotado</span>}
+      {bajo && <span className="insignia-estado bajo">Quedan {p.stock}</span>}
+      {cantidad > 0 && <span className="insignia-cantidad">{cantidad}</span>}
+      <div className="pie">
+        <button className="datos" onClick={abrir} disabled={agotado}>
+          <div className="nombre">{p.nombre}</div>
+          <div className="precio tabular">{dinero(p.precio)}</div>
+        </button>
+        <button className="boton-mas" disabled={agotado} onClick={() => useTienda.getState().agregar(p)} aria-label={`Agregar ${p.nombre}`}>
+          <PlusGrueso />
+        </button>
+      </div>
+    </article>
   );
+});
+
+/** Signo "+" dibujado con CSS (más liviano que un ícono por tarjeta) */
+function PlusGrueso() {
+  return <span className="mas" aria-hidden="true" />;
 }
 
-function TarjetaCategoria({ activa, nombre, cuenta, reponer, arte, onClick }: { activa: boolean; nombre: string; cuenta: number; reponer: boolean; arte: ReactNode; onClick: () => void }) {
+const TarjetaCategoria = memo(function TarjetaCategoria({ id, activa, nombre, cuenta, reponer, arte, onElegir }: { id: string; activa: boolean; nombre: string; cuenta: number; reponer: boolean; arte: Arte; onElegir: (id: string) => void }) {
   return (
-    <button role="tab" aria-selected={activa} className={`tarjeta-categoria ${activa ? 'activa' : ''}`} onClick={onClick}>
+    <button role="tab" aria-selected={activa} className={`tarjeta-categoria ${activa ? 'activa' : ''}`} onClick={() => onElegir(id)}>
       <span className={`etiqueta ${reponer ? 'reponer' : ''}`}>{reponer ? 'Reponer ⓘ' : 'Disponible'}</span>
       <span>
         <div className="titulo">{nombre}</div>
         <div className="cuenta">{cuantos(cuenta, 'producto')}</div>
       </span>
-      {arte}
+      <Ilustracion arte={arte} className="arte" />
     </button>
   );
-}
+});
 
 function PanelPedido({ abierto, onCerrar, onEditarLinea }: { abierto: boolean; onCerrar: () => void; onEditarLinea: (p: Producto, l: LineaPedido) => void }) {
   const pedido = useTienda((s) => s.pedido);
@@ -194,7 +189,6 @@ function PanelPedido({ abierto, onCerrar, onEditarLinea }: { abierto: boolean; o
   const productos = useTienda((s) => s.productos);
   const enEspera = useTienda((s) => s.enEspera);
   const editarPedido = useTienda((s) => s.editarPedido);
-  const cambiarCantidad = useTienda((s) => s.cambiarCantidad);
   const limpiarPedido = useTienda((s) => s.limpiarPedido);
   const ponerEnEspera = useTienda((s) => s.ponerEnEspera);
   const confirmar = useTienda((s) => s.confirmar);
@@ -210,6 +204,8 @@ function PanelPedido({ abierto, onCerrar, onEditarLinea }: { abierto: boolean; o
     if (nLineas > prevLineas.current) listaRef.current?.scrollTo({ top: listaRef.current.scrollHeight, behavior: 'smooth' });
     prevLineas.current = nLineas;
   }, [nLineas]);
+
+  useCerrarConAtras(abierto, onCerrar);
 
   const vaciar = async () => {
     if (vacio) return;
@@ -240,7 +236,7 @@ function PanelPedido({ abierto, onCerrar, onEditarLinea }: { abierto: boolean; o
           {(Object.keys(NOMBRE_TIPO) as TipoPedido[]).map((t) => {
             const Icono = ICONO_TIPO[t];
             return (
-              <button key={t} role="radio" aria-checked={pedido.tipo === t} className={pedido.tipo === t ? 'activo' : ''} onClick={() => editarPedido({ tipo: t })}>
+              <button key={t} role="radio" aria-checked={pedido.tipo === t} className={pedido.tipo === t ? 'activo' : ''} onClick={() => pedido.tipo !== t && editarPedido({ tipo: t, mesa: '' })}>
                 <Icono size={15} />
                 {NOMBRE_TIPO[t]}
               </button>
@@ -289,37 +285,7 @@ function PanelPedido({ abierto, onCerrar, onEditarLinea }: { abierto: boolean; o
               </p>
             </div>
           ) : (
-            pedido.lineas.map((l) => {
-              const p = mapaProd.get(l.productoId);
-              const visibles = l.mods.filter((m) => !m.defecto || m.grupoId === 'tamano');
-              return (
-                <div className="linea" key={l.uid}>
-                  <div className="miniatura">{p ? <ImagenProducto foto={p.foto} arte={p.arte} tono={p.tono} nombre={p.nombre} /> : <Ilustracion arte="granos" />}</div>
-                  <button className="info" onClick={() => p && onEditarLinea(p, l)} title="Tocar para personalizar">
-                    <div className="nombre">{l.nombre}</div>
-                    <div className="detalle tabular">
-                      {dinero(precioUnitario(l))} × {l.cantidad}
-                    </div>
-                    {visibles.length > 0 && (
-                      <div className="mods">
-                        {visibles.map((m) => (
-                          <span key={m.grupoId + m.opcionId}>{m.nombre}</span>
-                        ))}
-                      </div>
-                    )}
-                    {l.nota && (
-                      <div className="nota">
-                        <StickyNote size={13} /> {l.nota}
-                      </div>
-                    )}
-                  </button>
-                  <div className="lado">
-                    <span className="importe tabular">{dinero(totalLinea(l))}</span>
-                    <Contador valor={l.cantidad} onMenos={() => cambiarCantidad(l.uid, -1)} onMas={() => cambiarCantidad(l.uid, 1)} />
-                  </div>
-                </div>
-              );
-            })
+            pedido.lineas.map((l) => <FilaLinea key={l.uid} l={l} p={mapaProd.get(l.productoId)} onEditar={onEditarLinea} />)
           )}
         </div>
 
@@ -388,6 +354,39 @@ function PanelPedido({ abierto, onCerrar, onEditarLinea }: { abierto: boolean; o
     </aside>
   );
 }
+
+/** Una línea del pedido: solo se vuelve a dibujar si cambia esa línea */
+const FilaLinea = memo(function FilaLinea({ l, p, onEditar }: { l: LineaPedido; p?: Producto; onEditar: (p: Producto, l: LineaPedido) => void }) {
+  const visibles = l.mods.filter((m) => !m.defecto || m.grupoId === 'tamano');
+  const cambiar = (d: number) => useTienda.getState().cambiarCantidad(l.uid, d);
+  return (
+    <div className="linea">
+      <div className="miniatura">{p ? <ImagenProducto foto={p.foto} arte={p.arte} tono={p.tono} nombre={p.nombre} /> : <Ilustracion arte="granos" />}</div>
+      <button className="info" onClick={() => p && onEditar(p, l)} title="Tocar para personalizar">
+        <div className="nombre">{l.nombre}</div>
+        <div className="detalle tabular">
+          {dinero(precioUnitario(l))} × {l.cantidad}
+        </div>
+        {visibles.length > 0 && (
+          <div className="mods">
+            {visibles.map((m) => (
+              <span key={m.grupoId + m.opcionId}>{m.nombre}</span>
+            ))}
+          </div>
+        )}
+        {l.nota && (
+          <div className="nota">
+            <StickyNote size={13} /> {l.nota}
+          </div>
+        )}
+      </button>
+      <div className="lado">
+        <span className="importe tabular">{dinero(totalLinea(l))}</span>
+        <Contador valor={l.cantidad} onMenos={() => cambiar(-1)} onMas={() => cambiar(1)} />
+      </div>
+    </div>
+  );
+});
 
 function ModalNota({ onCerrar }: { onCerrar: () => void }) {
   const nota = useTienda((s) => s.pedido.nota);

@@ -1,13 +1,15 @@
-import { useEffect } from 'react';
+import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { useTienda } from './lib/store';
 import { Encabezado, NavInferior } from './components/Encabezado';
-import { Avisos, DialogoConfirmar, Logo } from './components/comunes';
+import { Avisos, AvisoVersion, DialogoConfirmar, Logo } from './components/comunes';
 import { ZonaImpresion } from './components/Recibo';
 import { Vender } from './pages/Vender';
-import { Pedidos } from './pages/Pedidos';
-import { Productos } from './pages/Productos';
-import { Reportes } from './pages/Reportes';
-import { Ajustes } from './pages/Ajustes';
+
+// Las pantallas de gestión se cargan recién cuando se abren: la de ventas arranca más rápido
+const Pedidos = lazy(() => import('./pages/Pedidos').then((m) => ({ default: m.Pedidos })));
+const Productos = lazy(() => import('./pages/Productos').then((m) => ({ default: m.Productos })));
+const Reportes = lazy(() => import('./pages/Reportes').then((m) => ({ default: m.Reportes })));
+const Ajustes = lazy(() => import('./pages/Ajustes').then((m) => ({ default: m.Ajustes })));
 
 export function App() {
   const cargado = useTienda((s) => s.cargado);
@@ -20,8 +22,9 @@ export function App() {
 
   if (!cargado) {
     return (
-      <div style={{ height: '100dvh', display: 'grid', placeItems: 'center' }}>
-        <Logo className="marca-logo" />
+      <div className="arranque">
+        <Logo />
+        <b>Abriendo la caja…</b>
       </div>
     );
   }
@@ -30,16 +33,47 @@ export function App() {
     <div className="app">
       <Encabezado />
       <main className="contenido">
-        {vista === 'vender' && <Vender />}
-        {vista === 'pedidos' && <Pedidos />}
-        {vista === 'productos' && <Productos />}
-        {vista === 'reportes' && <Reportes />}
-        {vista === 'ajustes' && <Ajustes />}
+        {vista === 'vender' ? (
+          <Vender />
+        ) : (
+          <Barrera key={vista}>
+            <Suspense fallback={<div className="cargando-datos">Cargando…</div>}>
+              {vista === 'pedidos' && <Pedidos />}
+              {vista === 'productos' && <Productos />}
+              {vista === 'reportes' && <Reportes />}
+              {vista === 'ajustes' && <Ajustes />}
+            </Suspense>
+          </Barrera>
+        )}
       </main>
       <NavInferior />
       <Avisos />
+      <AvisoVersion />
       <DialogoConfirmar />
       <ZonaImpresion />
     </div>
   );
+}
+
+/** Si una pantalla falla, muestra un aviso con botón para recargar en vez de dejar todo en blanco */
+class Barrera extends Component<{ children: ReactNode }, { error: boolean }> {
+  state = { error: false };
+  static getDerivedStateFromError() {
+    return { error: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.error(e);
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="tarjeta pedido-vacio" style={{ margin: 20, minHeight: 220 }}>
+        <b style={{ color: 'var(--tinta)' }}>No se pudo abrir esta pantalla</b>
+        <p style={{ margin: 0 }}>Tus datos están a salvo. Toca para recargar la app.</p>
+        <button className="boton primario" onClick={() => location.reload()}>
+          Recargar
+        </button>
+      </div>
+    );
+  }
 }
