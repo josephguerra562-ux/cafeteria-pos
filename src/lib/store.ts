@@ -1,9 +1,35 @@
 import { create } from 'zustand';
 import * as db from './db';
+import * as sincro from './sincro';
 import { calcularTotales, inicioDelDia, r2, uid } from './calculos';
-import { ajustesIniciales, CATEGORIAS, productosIniciales } from '../data/semilla';
+import { consumoDeLineas, faltantes } from './inventario';
+import { resumenTurno } from './caja';
+import { ajustesIniciales, CATEGORIAS, dispositivoInicial, insumosIniciales, productosIniciales, recetasDeEjemplo } from '../data/semilla';
 import { ventasDemo } from '../data/demo';
-import type { Ajustes, Categoria, Descuento, EstadoPreparacion, GrupoMod, LineaPedido, Pago, Pedido, Producto, SeleccionMod, Venta, Vista } from './tipos';
+import type {
+  Ajustes,
+  Cambio,
+  Categoria,
+  Coleccion,
+  Descuento,
+  Dispositivo,
+  EstadoPreparacion,
+  GrupoMod,
+  Insumo,
+  ItemMovimiento,
+  LineaPedido,
+  Movimiento,
+  MovimientoCaja,
+  Pago,
+  Pedido,
+  Producto,
+  SeleccionMod,
+  TipoMovimiento,
+  TurnoCaja,
+  Venta,
+  Vista,
+} from './tipos';
+import type { EstadoRed } from './sincro';
 
 /** Días de ventas que se mantienen en memoria; lo más antiguo se lee de la base solo cuando se pide */
 export const DIAS_EN_MEMORIA = 62;
@@ -46,27 +72,41 @@ export interface Confirmacion {
   resolver: (ok: boolean) => void;
 }
 
+export interface Red {
+  estado: EstadoRed;
+  pendientes: number;
+  ultimaSincro: number | null;
+  direcciones: string[];
+}
+
+type Impresion = { tipo: 'venta'; venta: Venta } | { tipo: 'resumen'; ventas: Venta[]; titulo: string } | { tipo: 'turno'; turno: TurnoCaja; ventas: Venta[] };
+
 interface Estado {
   cargado: boolean;
+  mensajeCarga: string;
   ajustes: Ajustes;
+  dispositivo: Dispositivo;
   categorias: Categoria[];
   productos: Producto[];
+  insumos: Insumo[];
+  /** stock actual de cada insumo (suma de movimientos) */
+  stock: Record<string, number>;
   /** Solo las ventas recientes (desde `corte`) */
   ventas: Venta[];
   corte: number;
-  /** Cambia cada vez que se modifica alguna venta (para recargar listas antiguas) */
+  /** Cambia cada vez que se modifica alguna venta o movimiento (para recargar listas) */
   versionVentas: number;
-  mayorNumero: number;
+  turnos: TurnoCaja[];
   hayDemo: boolean;
   ultimoRespaldo: number | null;
   hayActualizacion: boolean;
+  red: Red;
   enEspera: Pedido[];
   pedido: Pedido;
   vista: Vista;
   avisos: Aviso[];
   confirmacion: Confirmacion | null;
-  ventaParaImprimir: Venta | null;
-  cierreParaImprimir: { ventas: Venta[]; titulo: string } | null;
+  impresion: Impresion | null;
 
   iniciar: () => Promise<void>;
   irA: (v: Vista) => void;
@@ -87,14 +127,28 @@ interface Estado {
 
   anularVenta: (v: Venta, motivo: string) => Promise<void>;
   cambiarPreparacion: (v: Venta, estado: EstadoPreparacion) => void;
+  imprimir: (i: Impresion) => void;
   imprimirVenta: (v: Venta) => void;
-  imprimirCierre: (ventas: Venta[], titulo: string) => void;
+
+  abrirCaja: (fondo: number) => TurnoCaja;
+  movimientoCaja: (tipo: MovimientoCaja['tipo'], monto: number, motivo: string) => void;
+  cerrarCaja: (contado: number, desglose: Record<string, number>, nota: string) => TurnoCaja | null;
+
+  guardarInsumo: (i: Insumo, stockInicial?: number) => void;
+  borrarInsumo: (id: string) => void;
+  registrarMovimiento: (tipo: TipoMovimiento, items: ItemMovimiento[], nota: string) => void;
+  recalcularStock: () => Promise<void>;
 
   guardarProducto: (p: Producto) => Promise<void>;
   borrarProducto: (id: string) => Promise<void>;
   guardarCategoria: (c: Categoria) => Promise<void>;
   borrarCategoria: (id: string) => Promise<boolean>;
   guardarAjustes: (cambios: Partial<Ajustes>) => void;
+  guardarDispositivo: (cambios: Partial<Dispositivo>) => void;
+
+  aplicarRemotos: (cambios: Cambio[], completo: boolean) => void;
+  subirTodo: () => Promise<void>;
+  adoptarServidor: () => Promise<void>;
 
   borrarVentasDemo: () => Promise<void>;
   borrarTodasLasVentas: () => Promise<void>;
@@ -105,7 +159,7 @@ interface Estado {
 
 let escuchandoHash = false;
 let promesaInicio: Promise<void> | null = null;
-const VISTAS: Vista[] = ['vender', 'pedidos', 'productos', 'reportes', 'ajustes'];
+const VISTAS: Vista[] = ['vender', 'pedidos', 'caja', 'inventario', 'productos', 'reportes', 'ajustes'];
 function vistaDesdeHash(): Vista {
   const h = location.hash.replace('#/', '').replace('#', '') as Vista;
   return VISTAS.includes(h) ? h : 'vender';
@@ -150,18 +204,57 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') guardarPendientes();
 });
 
+const ALMACEN: Record<Exclude<Coleccion, 'ajustes'>, Parameters<typeof db.guardarVarios>[0]> = {
+  ventas: 'ventas',
+  productos: 'productos',
+  categorias: 'categorias',
+  insumos: 'insumos',
+  movimientos: 'movimientos',
+  turnos: 'turnos',
+  espera: 'espera',
+};
+
+/** Guarda registros en este equipo y los pone en la cola para la caja principal */
+async function persistir(coleccion: Exclude<Coleccion, 'ajustes'>, registros: { id: string }[]) {
+  await db.guardarVarios(ALMACEN[coleccion], registros);
+  await sincro.encolar(registros.map((r) => ({ coleccion, id: r.id, datos: r })));
+}
+
+async function eliminar(coleccion: Exclude<Coleccion, 'ajustes'>, ids: string[]) {
+  await db.borrarVarios(ALMACEN[coleccion], ids);
+  await sincro.encolar(ids.map((id) => ({ coleccion, id, datos: null, borrado: true })));
+}
+
+function porId<T extends { id: string }>(lista: T[]): Map<string, T> {
+  return new Map(lista.map((x) => [x.id, x]));
+}
+
+function sumarItems(stock: Record<string, number>, items: ItemMovimiento[], signo = 1): Record<string, number> {
+  const nuevo = { ...stock };
+  for (const it of items) nuevo[it.insumoId] = Math.round(((nuevo[it.insumoId] ?? 0) + signo * it.cantidad) * 100) / 100;
+  return nuevo;
+}
+
 export const useTienda = create<Estado>()((set, get) => {
   const guardarPedido = () => programar('pedido', () => db.kvGuardar('pedido', get().pedido));
-  const guardarEspera = () => programar('enEspera', () => db.kvGuardar('enEspera', get().enEspera));
-  const guardarAjustesBD = () => programar('ajustes', () => db.kvGuardar('ajustes', get().ajustes));
+  const guardarStock = () => programar('stock', () => db.kvGuardar('stock', get().stock));
+  const guardarAjustesBD = () =>
+    programar('ajustes', async () => {
+      const a = get().ajustes;
+      await db.kvGuardar('ajustes', a);
+      await sincro.encolar([{ coleccion: 'ajustes', id: 'ajustes', datos: a }]);
+    });
+  const guardarDispositivoYa = () => guardarYa('dispositivo', () => db.kvGuardar('dispositivo', get().dispositivo));
 
-  /** Revisa que haya unidades suficientes de un producto con control de stock */
-  const hayStock = (productoId: string, extra: number): boolean => {
-    const p = get().productos.find((x) => x.id === productoId);
-    if (!p || !p.controlStock) return true;
-    const enCarrito = get().pedido.lineas.filter((l) => l.productoId === productoId).reduce((s, l) => s + l.cantidad, 0);
-    if (enCarrito + extra > p.stock) {
-      get().avisar(p.stock <= 0 ? `${p.nombre} está agotado` : `Solo quedan ${p.stock} de ${p.nombre}`, 'error');
+  /** Revisa que alcancen los insumos "contados" para el pedido con un cambio extra */
+  const alcanza = (lineas: LineaPedido[]): boolean => {
+    const { productos, ajustes, insumos, stock } = get();
+    const consumo = consumoDeLineas(lineas, productos, ajustes.gruposMod);
+    const falta = faltantes(consumo, stock, porId(insumos));
+    if (falta.length) {
+      const f = falta[0];
+      const hay = Math.max(0, stock[f.id] ?? 0);
+      get().avisar(hay <= 0 ? `Se acabó: ${f.nombre}` : `No alcanza ${f.nombre} (quedan ${hay})`, 'error');
       return false;
     }
     return true;
@@ -172,60 +265,169 @@ export const useTienda = create<Estado>()((set, get) => {
     guardarPedido();
   };
 
-  /** Reemplaza una venta en memoria (si está) y la guarda */
   const actualizarVenta = (nueva: Venta) => {
     set((s) => ({ ventas: s.ventas.map((x) => (x.id === nueva.id ? nueva : x)), versionVentas: s.versionVentas + 1 }));
-    seguro(db.guardar('ventas', nueva));
+    seguro(persistir('ventas', [nueva]));
+  };
+
+  const guardarTurno = (t: TurnoCaja) => {
+    set((s) => ({ turnos: s.turnos.some((x) => x.id === t.id) ? s.turnos.map((x) => (x.id === t.id ? t : x)) : [...s.turnos, t] }));
+    seguro(persistir('turnos', [t]));
+  };
+
+  const crearMovimiento = (tipo: TipoMovimiento, items: ItemMovimiento[], nota: string, extra: Partial<Movimiento> = {}): Movimiento | null => {
+    const limpios = items.filter((i) => i.cantidad !== 0);
+    if (!limpios.length) return null;
+    const { dispositivo } = get();
+    const mov: Movimiento = { id: uid(), tipo, fecha: Date.now(), dispositivo: dispositivo.id, cajero: dispositivo.cajeroActual, nota, items: limpios, ...extra };
+    set((s) => ({ stock: sumarItems(s.stock, limpios), versionVentas: s.versionVentas + 1 }));
+    seguro(persistir('movimientos', [mov]));
+    guardarStock();
+    return mov;
+  };
+
+  /** Pasa el inventario por producto (versión anterior) a insumos con recetas */
+  const migrarInventario = async (productos: Producto[]): Promise<{ productos: Producto[]; insumos: Insumo[] }> => {
+    const base = insumosIniciales();
+    const insumos = [...base.insumos];
+    const stock = { ...base.stock };
+    const recetas = recetasDeEjemplo();
+    const nuevos = productos.map((p) => {
+      if (Array.isArray(p.receta)) return p;
+      let receta = recetas.get(p.id) ?? [];
+      if (!receta.length && p.controlStock) {
+        const ins: Insumo = { id: uid(), nombre: p.nombre, unidad: 'unid', stockMinimo: p.stockMinimo ?? 0, costo: 0, bloquear: true, orden: insumos.length + 1 };
+        insumos.push(ins);
+        receta = [{ insumoId: ins.id, cantidad: 1 }];
+      }
+      if (p.controlStock && receta.length === 1) stock[receta[0].insumoId] = p.stock ?? 0;
+      const { controlStock: _a, stock: _b, stockMinimo: _c, ...resto } = p;
+      return { ...resto, receta };
+    });
+    await db.guardarVarios('insumos', insumos);
+    await db.guardarVarios('productos', nuevos);
+    const mov: Movimiento = { id: uid(), tipo: 'inicial', fecha: Date.now(), dispositivo: get().dispositivo.id, cajero: '', nota: 'Inventario inicial de ejemplo', items: Object.entries(stock).map(([insumoId, cantidad]) => ({ insumoId, cantidad })), demo: true };
+    await db.guardar('movimientos', mov);
+    await db.kvGuardar('stock', await db.sumarStock());
+    return { productos: nuevos, insumos };
   };
 
   const cargarTodo = async () => {
+    // Equipo: identificador propio y ajustes de este equipo
+    let dispositivo = await db.kvLeer<Dispositivo>('dispositivo');
     let ajustes = await db.kvLeer<Ajustes>('ajustes');
-    let categorias = await db.leerTodo<Categoria>('categorias');
-    let productos = await db.leerTodo<Producto>('productos');
-    const corte = inicioDelDia() - DIAS_EN_MEMORIA * DIA;
-    if (!ajustes) {
-      // Primera vez: menú y ventas de ejemplo
-      ajustes = ajustesIniciales();
-      categorias = CATEGORIAS;
-      productos = productosIniciales();
-      const demo = ventasDemo(productos, ajustes);
-      ajustes.siguienteNumero = demo.siguiente;
-      await db.guardarVarios('categorias', categorias);
-      await db.guardarVarios('productos', productos);
-      await db.guardarVarios('ventas', demo.ventas);
-      await db.kvGuardar('hayDemo', demo.ventas.length > 0);
-      await db.kvGuardar('ajustes', ajustes);
-    } else {
-      // Completa campos nuevos si la versión guardada es anterior
-      ajustes = { ...ajustesIniciales(), ...ajustes, negocio: { ...ajustesIniciales().negocio, ...ajustes.negocio } };
+    let infoServidor: sincro.InfoServidor | null | undefined;
+
+    if (!dispositivo) {
+      dispositivo = dispositivoInicial(uid() + uid());
+      // Versión anterior: estos datos estaban en los ajustes generales
+      if (ajustes) {
+        dispositivo = {
+          ...dispositivo,
+          siguienteNumero: ajustes.siguienteNumero ?? 1,
+          anchoRecibo: ajustes.anchoRecibo ?? 80,
+          imprimirAlCobrar: ajustes.imprimirAlCobrar ?? false,
+          cajeroActual: ajustes.cajeroActual ?? dispositivo.cajeroActual,
+        };
+      }
+      await db.kvGuardar('dispositivo', dispositivo);
     }
-    const [ventas, mayorNumero, hayDemoGuardado, ultimoRespaldo, pedidoGuardado, enEsperaGuardado] = await Promise.all([
+    set({ dispositivo });
+
+    if (!ajustes) {
+      // Primera vez en este equipo: ¿hay una caja principal con datos en la red?
+      set({ mensajeCarga: 'Buscando la caja principal…' });
+      infoServidor = await sincro.buscarServidor(2000);
+      if (infoServidor && infoServidor.registros > 0) {
+        set({ mensajeCarga: 'Descargando el menú y las ventas…' });
+        await sincro.iniciarSincro(infoServidor);
+        ajustes = (await db.kvLeer<Ajustes>('ajustes')) ?? ajustesIniciales();
+      } else {
+        // Sin caja principal (o vacía): menú, inventario y ventas de ejemplo
+        ajustes = ajustesIniciales();
+        const productos = productosIniciales();
+        const { insumos, stock } = insumosIniciales();
+        const demo = ventasDemo(productos, ajustes);
+        dispositivo = { ...dispositivo, siguienteNumero: demo.siguiente };
+        await db.guardarVarios('categorias', CATEGORIAS);
+        await db.guardarVarios('productos', productos);
+        await db.guardarVarios('insumos', insumos);
+        await db.guardar('movimientos', { id: uid(), tipo: 'inicial', fecha: Date.now(), dispositivo: dispositivo.id, cajero: '', nota: 'Inventario inicial de ejemplo', items: Object.entries(stock).map(([insumoId, cantidad]) => ({ insumoId, cantidad })), demo: true } satisfies Movimiento);
+        await db.kvGuardar('stock', stock);
+        await db.guardarVarios('ventas', demo.ventas);
+        await db.kvGuardar('hayDemo', demo.ventas.length > 0);
+        await db.kvGuardar('inventarioListo', true);
+        await db.kvGuardar('ajustes', ajustes);
+        await db.kvGuardar('dispositivo', dispositivo);
+      }
+    }
+
+    // Migraciones de versiones anteriores
+    if (ajustes.siguienteNumero !== undefined || ajustes.cajeroActual !== undefined) {
+      const { siguienteNumero: _a, anchoRecibo: _b, imprimirAlCobrar: _c, cajeroActual: _d, ...limpio } = ajustes;
+      ajustes = limpio;
+      await db.kvGuardar('ajustes', ajustes);
+    }
+    ajustes = { ...ajustesIniciales(), ...ajustes, negocio: { ...ajustesIniciales().negocio, ...ajustes.negocio } };
+    const esperaVieja = await db.kvLeer<Pedido[]>('enEspera');
+    if (esperaVieja) {
+      await db.guardarVarios('espera', esperaVieja);
+      await db.kvBorrar('enEspera');
+    }
+
+    const corte = inicioDelDia() - DIAS_EN_MEMORIA * DIA;
+    let [categorias, productos, insumos] = await Promise.all([db.leerTodo<Categoria>('categorias'), db.leerTodo<Producto>('productos'), db.leerTodo<Insumo>('insumos')]);
+    if (!(await db.kvLeer<boolean>('inventarioListo')) && !insumos.length) {
+      const m = await migrarInventario(productos);
+      productos = m.productos;
+      insumos = m.insumos;
+      await db.kvGuardar('inventarioListo', true);
+    }
+    const [ventas, turnos, enEspera, hayDemoGuardado, ultimoRespaldo, pedidoGuardado, stockGuardado, dispActual] = await Promise.all([
       db.ventasEntre(corte, Infinity),
-      db.mayorNumero(),
+      db.turnosDesde(corte),
+      db.leerTodo<Pedido>('espera'),
       db.kvLeer<boolean>('hayDemo'),
       db.kvLeer<number>('ultimoRespaldo'),
       db.kvLeer<Pedido>('pedido'),
-      db.kvLeer<Pedido[]>('enEspera'),
+      db.kvLeer<Record<string, number>>('stock'),
+      db.kvLeer<Dispositivo>('dispositivo'),
     ]);
-    // Nunca repetir un número de comprobante
-    if (ajustes.siguienteNumero <= mayorNumero) ajustes.siguienteNumero = mayorNumero + 1;
+    dispositivo = { ...dispositivoInicial(dispositivo.id), ...(dispActual ?? dispositivo) };
+    // Nunca repetir un número de comprobante en este equipo
+    const mayor = await db.mayorNumero(dispositivo.punto);
+    if (dispositivo.siguienteNumero <= mayor) dispositivo = { ...dispositivo, siguienteNumero: mayor + 1 };
+    if (!ajustes.cajeros.includes(dispositivo.cajeroActual) && ajustes.cajeros.length) dispositivo = { ...dispositivo, cajeroActual: ajustes.cajeros[0] };
+    await db.kvGuardar('dispositivo', dispositivo);
+
     categorias.sort((a, b) => a.orden - b.orden);
     productos.sort((a, b) => a.orden - b.orden);
+    insumos.sort((a, b) => a.orden - b.orden);
+    enEspera.sort((a, b) => a.creado - b.creado);
+    ventas.sort((a, b) => a.fecha - b.fecha);
     set({
       cargado: true,
       ajustes,
+      dispositivo,
       categorias,
       productos,
+      insumos,
+      stock: stockGuardado ?? (await db.sumarStock()),
       ventas,
       corte,
-      mayorNumero,
+      turnos,
       hayDemo: hayDemoGuardado ?? ventas.some((v) => v.demo),
       ultimoRespaldo: ultimoRespaldo ?? null,
       pedido: pedidoGuardado ?? pedidoVacio(),
-      enEspera: enEsperaGuardado ?? [],
+      enEspera,
       versionVentas: get().versionVentas + 1,
     });
     void db.pedirAlmacenamientoPersistente();
+    // Conexión con la caja principal en segundo plano (no demora la apertura)
+    if (infoServidor === undefined) void sincro.iniciarSincro();
+    else if (!infoServidor || infoServidor.registros === 0) void sincro.iniciarSincro(infoServidor);
+    // Revisa el stock con calma, por si quedó algo a medias
+    setTimeout(() => void get().recalcularStock(), 4000);
     if (!escuchandoHash) {
       escuchandoHash = true;
       window.addEventListener('hashchange', () => {
@@ -244,26 +446,29 @@ export const useTienda = create<Estado>()((set, get) => {
 
   return {
     cargado: false,
+    mensajeCarga: '',
     ajustes: ajustesIniciales(),
+    dispositivo: dispositivoInicial('temporal'),
     categorias: [],
     productos: [],
+    insumos: [],
+    stock: {},
     ventas: [],
     corte: 0,
     versionVentas: 0,
-    mayorNumero: 0,
+    turnos: [],
     hayDemo: false,
     ultimoRespaldo: null,
     hayActualizacion: false,
+    red: { estado: 'buscando', pendientes: 0, ultimaSincro: null, direcciones: [] },
     enEspera: [],
     pedido: pedidoVacio(),
     vista: vistaDesdeHash(),
     avisos: [],
     confirmacion: null,
-    ventaParaImprimir: null,
-    cierreParaImprimir: null,
+    impresion: null,
 
     iniciar: () => {
-      // Evita que se ejecute dos veces a la vez
       if (!promesaInicio) promesaInicio = cargarTodo();
       return promesaInicio;
     },
@@ -293,37 +498,38 @@ export const useTienda = create<Estado>()((set, get) => {
         });
       }),
 
+    /* ───────── Pedido ───────── */
+
     agregar: (p, op = {}) => {
       const mods = op.mods ?? modsPorDefecto(p, get().ajustes.gruposMod);
       const nota = op.nota ?? '';
       const cantidad = op.cantidad ?? 1;
-      if (!hayStock(p.id, cantidad)) return;
-      setPedido((ped) => {
-        const firma = firmaMods(mods);
-        const igual = ped.lineas.find((l) => l.productoId === p.id && firmaMods(l.mods) === firma && l.nota === nota);
-        if (igual) {
-          return { ...ped, lineas: ped.lineas.map((l) => (l.uid === igual.uid ? { ...l, cantidad: l.cantidad + cantidad } : l)) };
-        }
-        const linea: LineaPedido = { uid: uid(), productoId: p.id, nombre: p.nombre, precioBase: p.precio, mods, nota, cantidad };
-        return { ...ped, lineas: [...ped.lineas, linea] };
-      });
+      const ped = get().pedido;
+      const firma = firmaMods(mods);
+      const igual = ped.lineas.find((l) => l.productoId === p.id && firmaMods(l.mods) === firma && l.nota === nota);
+      const lineas = igual
+        ? ped.lineas.map((l) => (l.uid === igual.uid ? { ...l, cantidad: l.cantidad + cantidad } : l))
+        : [...ped.lineas, { uid: uid(), productoId: p.id, nombre: p.nombre, precioBase: p.precio, mods, nota, cantidad }];
+      if (!alcanza(lineas)) return;
+      setPedido((x) => ({ ...x, lineas }));
     },
 
     actualizarLinea: (id, cambios) => {
-      const l = get().pedido.lineas.find((x) => x.uid === id);
+      const ped = get().pedido;
+      const l = ped.lineas.find((x) => x.uid === id);
       if (!l) return;
-      if (cambios.cantidad !== undefined && cambios.cantidad > l.cantidad && !hayStock(l.productoId, cambios.cantidad - l.cantidad)) return;
-      setPedido((ped) => ({ ...ped, lineas: ped.lineas.map((x) => (x.uid === id ? { ...x, ...cambios } : x)) }));
+      const lineas = ped.lineas.map((x) => (x.uid === id ? { ...x, ...cambios } : x));
+      if ((cambios.cantidad !== undefined && cambios.cantidad > l.cantidad) || cambios.mods) {
+        if (!alcanza(lineas)) return;
+      }
+      setPedido((x) => ({ ...x, lineas }));
     },
 
     cambiarCantidad: (id, delta) => {
-      const linea = get().pedido.lineas.find((l) => l.uid === id);
-      if (!linea) return;
-      if (delta > 0 && !hayStock(linea.productoId, delta)) return;
-      setPedido((ped) => ({
-        ...ped,
-        lineas: ped.lineas.map((l) => (l.uid === id ? { ...l, cantidad: l.cantidad + delta } : l)).filter((l) => l.cantidad > 0),
-      }));
+      const ped = get().pedido;
+      const lineas = ped.lineas.map((l) => (l.uid === id ? { ...l, cantidad: l.cantidad + delta } : l)).filter((l) => l.cantidad > 0);
+      if (delta > 0 && !alcanza(lineas)) return;
+      setPedido((x) => ({ ...x, lineas }));
     },
 
     quitarLinea: (id) => setPedido((ped) => ({ ...ped, lineas: ped.lineas.filter((l) => l.uid !== id) })),
@@ -338,41 +544,53 @@ export const useTienda = create<Estado>()((set, get) => {
     },
 
     ponerEnEspera: () => {
-      const { pedido } = get();
+      const { pedido, dispositivo } = get();
       if (pedido.lineas.length === 0) return;
-      set((s) => ({ enEspera: [...s.enEspera, { ...pedido, creado: Date.now() }], pedido: pedidoVacio() }));
-      guardarYa('enEspera', () => db.kvGuardar('enEspera', get().enEspera));
+      const guardado: Pedido = { ...pedido, creado: Date.now(), dispositivo: dispositivo.id, nombreDispositivo: dispositivo.nombre };
+      set((s) => ({ enEspera: [...s.enEspera.filter((x) => x.id !== guardado.id), guardado], pedido: pedidoVacio() }));
+      seguro(persistir('espera', [guardado]));
       guardarYa('pedido', () => db.kvGuardar('pedido', get().pedido));
       get().avisar('Pedido guardado en espera', 'info');
     },
 
     retomar: (id) => {
-      const { enEspera, pedido } = get();
+      const { enEspera, pedido, dispositivo } = get();
       const elegido = enEspera.find((p) => p.id === id);
       if (!elegido) return;
       let resto = enEspera.filter((p) => p.id !== id);
+      const aGuardar: Pedido[] = [];
       // Si había un pedido en curso, se guarda en espera para no perderlo
-      if (pedido.lineas.length > 0) resto = [...resto, { ...pedido, creado: Date.now() }];
+      if (pedido.lineas.length > 0) {
+        const actual = { ...pedido, creado: Date.now(), dispositivo: dispositivo.id, nombreDispositivo: dispositivo.nombre };
+        resto = [...resto, actual];
+        aGuardar.push(actual);
+      }
       set({ pedido: elegido, enEspera: resto });
-      guardarYa('enEspera', () => db.kvGuardar('enEspera', get().enEspera));
+      seguro(eliminar('espera', [id]));
+      if (aGuardar.length) seguro(persistir('espera', aGuardar));
       guardarYa('pedido', () => db.kvGuardar('pedido', get().pedido));
     },
 
     borrarEspera: (id) => {
       set((s) => ({ enEspera: s.enEspera.filter((p) => p.id !== id) }));
-      guardarEspera();
+      seguro(eliminar('espera', [id]));
     },
 
     cobrar: (pago, cliente) => {
-      const { pedido, ajustes, productos } = get();
+      const { pedido, ajustes, productos, dispositivo, turnos } = get();
       // Protección contra doble toque: un pedido vacío nunca se cobra
       if (pedido.lineas.length === 0) return null;
       const totales = calcularTotales(pedido, ajustes);
+      const consumo = consumoDeLineas(pedido.lineas, productos, ajustes.gruposMod);
+      const turno = turnos.find((t) => t.dispositivo === dispositivo.id && t.estado === 'abierta');
       const venta: Venta = {
         id: uid(),
-        numero: ajustes.siguienteNumero,
+        numero: dispositivo.siguienteNumero,
+        punto: dispositivo.punto,
         fecha: Date.now(),
-        cajero: ajustes.cajeroActual,
+        cajero: dispositivo.cajeroActual,
+        dispositivo: dispositivo.id,
+        turnoId: turno?.id,
         tipo: pedido.tipo,
         cliente: cliente.nombre.trim() || pedido.cliente.trim(),
         clienteDoc: cliente.doc.trim(),
@@ -385,76 +603,139 @@ export const useTienda = create<Estado>()((set, get) => {
         pago: { ...pago, cambio: r2(pago.cambio) },
         estado: 'pagado',
         preparacion: 'preparando',
+        consumo: [...consumo].map(([insumoId, cantidad]) => ({ insumoId, cantidad })),
       };
-      // Descuenta stock de los productos que lo controlan
-      const vendidos = new Map<string, number>();
-      for (const l of pedido.lineas) vendidos.set(l.productoId, (vendidos.get(l.productoId) ?? 0) + l.cantidad);
-      const cambiados: Producto[] = [];
-      const nuevosProductos = productos.map((p) => {
-        const n = vendidos.get(p.id);
-        if (!n || !p.controlStock) return p;
-        const np = { ...p, stock: Math.max(0, p.stock - n) };
-        cambiados.push(np);
-        return np;
-      });
-      const nuevosAjustes = { ...ajustes, siguienteNumero: ajustes.siguienteNumero + 1 };
       set((s) => ({
         ventas: [...s.ventas, venta],
-        productos: nuevosProductos,
-        ajustes: nuevosAjustes,
+        dispositivo: { ...s.dispositivo, siguienteNumero: s.dispositivo.siguienteNumero + 1 },
         pedido: pedidoVacio(),
-        mayorNumero: Math.max(s.mayorNumero, venta.numero),
         versionVentas: s.versionVentas + 1,
       }));
-      // Lo importante se guarda de inmediato (no espera): la venta, el stock, la numeración y el carrito vacío
-      seguro(db.guardar('ventas', venta));
-      if (cambiados.length) seguro(db.guardarVarios('productos', cambiados));
-      guardarYa('ajustes', () => db.kvGuardar('ajustes', get().ajustes));
+      // Lo importante se guarda de inmediato: la venta, la numeración y el carrito vacío
+      seguro(persistir('ventas', [venta]));
+      guardarDispositivoYa();
       guardarYa('pedido', () => db.kvGuardar('pedido', get().pedido));
+      // Descuenta los insumos
+      if (venta.consumo?.length) crearMovimiento('venta', venta.consumo.map((c) => ({ insumoId: c.insumoId, cantidad: -c.cantidad })), `Venta ${venta.punto}-${venta.numero}`, { ventaId: venta.id });
       return venta;
     },
 
     anularVenta: async (v, motivo) => {
       if (v.estado === 'anulado') return;
       const nueva: Venta = { ...v, estado: 'anulado', motivoAnulacion: motivo };
-      // Devuelve el stock
-      const devueltos = new Map<string, number>();
-      for (const l of v.lineas) devueltos.set(l.productoId, (devueltos.get(l.productoId) ?? 0) + l.cantidad);
-      const cambiados: Producto[] = [];
-      const productos = get().productos.map((p) => {
-        const n = devueltos.get(p.id);
-        if (!n || !p.controlStock || v.demo) return p;
-        const np = { ...p, stock: p.stock + n };
-        cambiados.push(np);
-        return np;
-      });
-      set({ productos });
       actualizarVenta(nueva);
-      if (cambiados.length) seguro(db.guardarVarios('productos', cambiados));
+      // Devuelve los insumos que se gastaron
+      if (!v.demo && v.consumo?.length) crearMovimiento('anulacion', v.consumo, `Anulación ${v.punto ?? ''}-${v.numero}`, { ventaId: v.id });
       get().avisar(`Venta #${String(v.numero).padStart(6, '0')} anulada`, 'info');
     },
 
     cambiarPreparacion: (v, estado) => actualizarVenta({ ...v, preparacion: estado }),
 
-    imprimirVenta: (v) => {
-      set({ ventaParaImprimir: v, cierreParaImprimir: null });
+    imprimir: (i) => {
+      set({ impresion: i });
       setTimeout(() => window.print(), 80);
     },
 
-    imprimirCierre: (ventas, titulo) => {
-      set({ cierreParaImprimir: { ventas, titulo }, ventaParaImprimir: null });
-      setTimeout(() => window.print(), 80);
+    imprimirVenta: (v) => get().imprimir({ tipo: 'venta', venta: v }),
+
+    /* ───────── Caja ───────── */
+
+    abrirCaja: (fondo) => {
+      const { dispositivo } = get();
+      const turno: TurnoCaja = {
+        id: uid(),
+        punto: dispositivo.punto,
+        dispositivo: dispositivo.id,
+        nombreDispositivo: dispositivo.nombre,
+        abiertoPor: dispositivo.cajeroActual,
+        apertura: Date.now(),
+        fondoInicial: r2(fondo),
+        movimientos: [],
+        estado: 'abierta',
+      };
+      guardarTurno(turno);
+      get().avisar('Caja abierta', 'ok');
+      return turno;
     },
+
+    movimientoCaja: (tipo, monto, motivo) => {
+      const { turnos, dispositivo } = get();
+      const t = turnos.find((x) => x.dispositivo === dispositivo.id && x.estado === 'abierta');
+      if (!t) return;
+      const mv: MovimientoCaja = { id: uid(), tipo, monto: r2(monto), motivo, fecha: Date.now(), cajero: dispositivo.cajeroActual };
+      guardarTurno({ ...t, movimientos: [...t.movimientos, mv] });
+      get().avisar(tipo === 'retiro' ? 'Retiro registrado' : 'Ingreso registrado', 'info');
+    },
+
+    cerrarCaja: (contado, desglose, nota) => {
+      const { turnos, dispositivo, ventas } = get();
+      const t = turnos.find((x) => x.dispositivo === dispositivo.id && x.estado === 'abierta');
+      if (!t) return null;
+      const resumen = resumenTurno(t, ventas);
+      const cerrado: TurnoCaja = {
+        ...t,
+        estado: 'cerrada',
+        cierre: { fecha: Date.now(), cerradoPor: dispositivo.cajeroActual, contado: r2(contado), diferencia: r2(contado - resumen.esperado), nota, desglose, resumen },
+      };
+      guardarTurno(cerrado);
+      return cerrado;
+    },
+
+    /* ───────── Inventario ───────── */
+
+    guardarInsumo: (i, stockInicial) => {
+      const existe = get().insumos.some((x) => x.id === i.id);
+      set((s) => ({ insumos: (existe ? s.insumos.map((x) => (x.id === i.id ? i : x)) : [...s.insumos, i]).sort((a, b) => a.orden - b.orden) }));
+      seguro(persistir('insumos', [i]));
+      if (!existe && stockInicial) crearMovimiento('inicial', [{ insumoId: i.id, cantidad: stockInicial, costo: i.costo }], 'Stock inicial');
+    },
+
+    borrarInsumo: (id) => {
+      set((s) => ({ insumos: s.insumos.filter((x) => x.id !== id) }));
+      seguro(eliminar('insumos', [id]));
+    },
+
+    registrarMovimiento: (tipo, items, nota) => {
+      // Las compras actualizan el costo por unidad del insumo
+      if (tipo === 'compra') {
+        const cambiados: Insumo[] = [];
+        const insumos = get().insumos.map((ins) => {
+          const it = items.find((x) => x.insumoId === ins.id && x.costo !== undefined && x.costo > 0);
+          if (!it) return ins;
+          const n = { ...ins, costo: it.costo! };
+          cambiados.push(n);
+          return n;
+        });
+        if (cambiados.length) {
+          set({ insumos });
+          seguro(persistir('insumos', cambiados));
+        }
+      }
+      crearMovimiento(tipo, items, nota);
+    },
+
+    recalcularStock: async () => {
+      const real = await db.sumarStock();
+      const actual = get().stock;
+      const claves = new Set([...Object.keys(real), ...Object.keys(actual)]);
+      const distinto = [...claves].some((k) => Math.abs((real[k] ?? 0) - (actual[k] ?? 0)) > 0.001);
+      if (distinto) {
+        set({ stock: real });
+        await db.kvGuardar('stock', real);
+      }
+    },
+
+    /* ───────── Menú y ajustes ───────── */
 
     guardarProducto: async (p) => {
       const existe = get().productos.some((x) => x.id === p.id);
       set((s) => ({ productos: existe ? s.productos.map((x) => (x.id === p.id ? p : x)) : [...s.productos, p] }));
-      await db.guardar('productos', p).catch(errorAlGuardar);
+      await persistir('productos', [p]).catch(errorAlGuardar);
     },
 
     borrarProducto: async (id) => {
       set((s) => ({ productos: s.productos.filter((x) => x.id !== id) }));
-      await db.borrar('productos', id).catch(errorAlGuardar);
+      await eliminar('productos', [id]).catch(errorAlGuardar);
     },
 
     guardarCategoria: async (c) => {
@@ -462,13 +743,13 @@ export const useTienda = create<Estado>()((set, get) => {
       set((s) => ({
         categorias: (existe ? s.categorias.map((x) => (x.id === c.id ? c : x)) : [...s.categorias, c]).sort((a, b) => a.orden - b.orden),
       }));
-      await db.guardar('categorias', c).catch(errorAlGuardar);
+      await persistir('categorias', [c]).catch(errorAlGuardar);
     },
 
     borrarCategoria: async (id) => {
       if (get().productos.some((p) => p.categoriaId === id)) return false;
       set((s) => ({ categorias: s.categorias.filter((x) => x.id !== id) }));
-      await db.borrar('categorias', id).catch(errorAlGuardar);
+      await eliminar('categorias', [id]).catch(errorAlGuardar);
       return true;
     },
 
@@ -477,62 +758,238 @@ export const useTienda = create<Estado>()((set, get) => {
       guardarAjustesBD();
     },
 
+    guardarDispositivo: (cambios) => {
+      set({ dispositivo: { ...get().dispositivo, ...cambios } });
+      guardarDispositivoYa();
+    },
+
+    /* ───────── Sincronización ───────── */
+
+    aplicarRemotos: (cambios, completo) => {
+      if (!cambios.length) return;
+      const s = get();
+      const mapas = {
+        productos: porId(s.productos),
+        categorias: porId(s.categorias),
+        insumos: porId(s.insumos),
+        turnos: porId(s.turnos),
+        espera: porId(s.enEspera),
+        ventas: null as Map<string, Venta> | null,
+      };
+      let ajustes = s.ajustes;
+      let stock = s.stock;
+      let tocoVentas = false;
+      const miId = s.dispositivo.id;
+      for (const c of cambios) {
+        switch (c.coleccion) {
+          case 'ajustes':
+            if (!c.borrado && c.datos) ajustes = { ...ajustes, ...(c.datos as Ajustes) };
+            break;
+          case 'ventas': {
+            mapas.ventas ??= porId(s.ventas);
+            tocoVentas = true;
+            if (c.borrado) mapas.ventas.delete(c.id);
+            else if ((c.datos as Venta).fecha >= s.corte) mapas.ventas.set(c.id, c.datos as Venta);
+            break;
+          }
+          case 'movimientos':
+            tocoVentas = true;
+            // Los movimientos propios ya se sumaron al crearlos
+            if (!completo && !c.borrado && (c.datos as Movimiento).dispositivo !== miId) stock = sumarItems(stock, (c.datos as Movimiento).items);
+            if (c.borrado) setTimeout(() => void get().recalcularStock(), 500);
+            break;
+          default: {
+            const m = mapas[c.coleccion as 'productos' | 'categorias' | 'insumos' | 'turnos' | 'espera'] as Map<string, unknown>;
+            if (c.borrado) m.delete(c.id);
+            else m.set(c.id, c.datos);
+          }
+        }
+      }
+      // Si el pedido que tengo abierto lo retomó otro equipo, no se toca (es mi copia)
+      set({
+        ajustes,
+        stock,
+        productos: [...mapas.productos.values()].sort((a, b) => a.orden - b.orden),
+        categorias: [...mapas.categorias.values()].sort((a, b) => a.orden - b.orden),
+        insumos: [...mapas.insumos.values()].sort((a, b) => a.orden - b.orden),
+        turnos: [...mapas.turnos.values()],
+        enEspera: [...mapas.espera.values()].sort((a, b) => a.creado - b.creado),
+        ...(mapas.ventas ? { ventas: [...mapas.ventas.values()].sort((a, b) => a.fecha - b.fecha) } : {}),
+        ...(tocoVentas ? { versionVentas: s.versionVentas + 1 } : {}),
+      });
+      if (stock !== s.stock) guardarStock();
+    },
+
+    /** Primera vez con una caja principal vacía: se suben todos los datos de este equipo */
+    subirTodo: async () => {
+      guardarPendientes();
+      const [productos, categorias, insumos, movimientos, turnos, espera, ventas, ajustes] = await Promise.all([
+        db.leerTodo<Producto>('productos'),
+        db.leerTodo<Categoria>('categorias'),
+        db.leerTodo<Insumo>('insumos'),
+        db.leerTodo<Movimiento>('movimientos'),
+        db.leerTodo<TurnoCaja>('turnos'),
+        db.leerTodo<Pedido>('espera'),
+        db.leerTodo<Venta>('ventas'),
+        db.kvLeer<Ajustes>('ajustes'),
+      ]);
+      const lotes: [Coleccion, { id: string }[]][] = [
+        ['categorias', categorias],
+        ['productos', productos],
+        ['insumos', insumos],
+        ['movimientos', movimientos],
+        ['turnos', turnos],
+        ['espera', espera],
+        ['ventas', ventas],
+      ];
+      if (ajustes) await sincro.encolar([{ coleccion: 'ajustes', id: 'ajustes', datos: ajustes }]);
+      for (const [coleccion, lista] of lotes) {
+        for (let i = 0; i < lista.length; i += 500) await sincro.encolar(lista.slice(i, i + 500).map((r) => ({ coleccion, id: r.id, datos: r })));
+      }
+      await db.kvGuardar('hayDemo', ventas.some((v) => v.demo));
+    },
+
+    /** Equipo nuevo en una caja principal con datos: se descarga todo; lo propio (no de ejemplo) se conserva */
+    adoptarServidor: async () => {
+      guardarPendientes();
+      const [ventas, movimientos, turnos, espera, dispositivo, pedido] = await Promise.all([
+        db.leerTodo<Venta>('ventas'),
+        db.leerTodo<Movimiento>('movimientos'),
+        db.leerTodo<TurnoCaja>('turnos'),
+        db.leerTodo<Pedido>('espera'),
+        db.kvLeer<Dispositivo>('dispositivo'),
+        db.kvLeer<Pedido>('pedido'),
+      ]);
+      const propias = ventas.filter((v) => !v.demo);
+      const movsPropios = movimientos.filter((m) => !m.demo);
+      await db.vaciarTodo();
+      if (dispositivo) await db.kvGuardar('dispositivo', dispositivo);
+      if (pedido) await db.kvGuardar('pedido', pedido);
+      await db.kvGuardar('inventarioListo', true);
+      set({ productos: [], categorias: [], insumos: [], ventas: [], turnos: [], enEspera: [], stock: {} });
+      await sincro.bajar();
+      const lotes: [Exclude<Coleccion, 'ajustes'>, { id: string }[]][] = [
+        ['ventas', propias],
+        ['movimientos', movsPropios],
+        ['turnos', turnos],
+        ['espera', espera],
+      ];
+      for (const [coleccion, lista] of lotes) if (lista.length) await persistir(coleccion, lista);
+      const hayDemo = (await db.idsDemo('ventas')).length > 0;
+      await db.kvGuardar('hayDemo', hayDemo);
+      if (get().cargado) await recargar();
+    },
+
+    /* ───────── Datos ───────── */
+
     borrarVentasDemo: async () => {
-      await db.borrarVentasDemo();
+      const ids = await db.idsDemo('ventas');
+      for (let i = 0; i < ids.length; i += 500) await eliminar('ventas', ids.slice(i, i + 500));
       await db.kvGuardar('hayDemo', false);
-      const mayor = await db.mayorNumero();
-      const ajustes = { ...get().ajustes, siguienteNumero: mayor + 1 };
-      guardarYa('ajustes', () => db.kvGuardar('ajustes', ajustes));
-      set((s) => ({ ventas: s.ventas.filter((v) => !v.demo), ajustes, mayorNumero: mayor, hayDemo: false, versionVentas: s.versionVentas + 1 }));
+      const { dispositivo } = get();
+      const mayor = await db.mayorNumero(dispositivo.punto);
+      set((s) => ({
+        ventas: s.ventas.filter((v) => !v.demo),
+        hayDemo: false,
+        dispositivo: { ...s.dispositivo, siguienteNumero: mayor + 1 },
+        versionVentas: s.versionVentas + 1,
+      }));
+      guardarDispositivoYa();
     },
 
     borrarTodasLasVentas: async () => {
-      await db.vaciar('ventas');
+      const ids = (await db.leerTodo<Venta>('ventas')).map((v) => v.id);
+      for (let i = 0; i < ids.length; i += 500) await eliminar('ventas', ids.slice(i, i + 500));
       await db.kvGuardar('hayDemo', false);
-      const ajustes = { ...get().ajustes, siguienteNumero: 1 };
-      guardarYa('ajustes', () => db.kvGuardar('ajustes', ajustes));
-      set((s) => ({ ventas: [], ajustes, mayorNumero: 0, hayDemo: false, versionVentas: s.versionVentas + 1 }));
+      set((s) => ({ ventas: [], hayDemo: false, dispositivo: { ...s.dispositivo, siguienteNumero: 1 }, versionVentas: s.versionVentas + 1 }));
+      guardarDispositivoYa();
     },
 
     restablecerTodo: async () => {
       pendientes.clear();
-      await Promise.all([db.vaciar('kv'), db.vaciar('productos'), db.vaciar('categorias'), db.vaciar('ventas')]);
+      const dispositivo = get().dispositivo;
+      sincro.desactivar();
+      await db.vaciarTodo();
+      // Se conserva la identidad del equipo (su punto de emisión) para no repetir números
+      await db.kvGuardar('dispositivo', { ...dispositivo, siguienteNumero: 1 });
       await recargar();
     },
 
     exportarRespaldo: async () => {
       guardarPendientes();
-      const { ajustes, categorias, productos, enEspera } = get();
-      const ventas = await db.leerTodo<Venta>('ventas');
+      const { ajustes, dispositivo } = get();
+      const [categorias, productos, insumos, movimientos, turnos, espera, ventas] = await Promise.all([
+        db.leerTodo<Categoria>('categorias'),
+        db.leerTodo<Producto>('productos'),
+        db.leerTodo<Insumo>('insumos'),
+        db.leerTodo<Movimiento>('movimientos'),
+        db.leerTodo<TurnoCaja>('turnos'),
+        db.leerTodo<Pedido>('espera'),
+        db.leerTodo<Venta>('ventas'),
+      ]);
       const ahora = Date.now();
       await db.kvGuardar('ultimoRespaldo', ahora);
       set({ ultimoRespaldo: ahora });
-      return JSON.stringify({ app: 'cafeteria-pos', version: 2, fecha: new Date(ahora).toISOString(), ajustes, categorias, productos, ventas, enEspera });
+      return JSON.stringify({ app: 'cafeteria-pos', version: 3, fecha: new Date(ahora).toISOString(), equipo: dispositivo.nombre, ajustes, categorias, productos, insumos, movimientos, turnos, enEspera: espera, ventas });
     },
 
     importarRespaldo: async (json) => {
       const d = JSON.parse(json);
       if (d.app !== 'cafeteria-pos' || !d.ajustes || !Array.isArray(d.productos)) throw new Error('El archivo no es un respaldo válido de esta app');
-      const ventas: Venta[] = Array.isArray(d.ventas) ? d.ventas : [];
+      const ventas: Venta[] = Array.isArray(d.ventas) ? d.ventas.map((v: Venta) => ({ ...v, punto: v.punto ?? '001' })) : [];
+      const dispositivo = get().dispositivo;
       pendientes.clear();
-      await Promise.all([db.vaciar('kv'), db.vaciar('productos'), db.vaciar('categorias'), db.vaciar('ventas')]);
+      const servidorId = await db.kvLeer<string>('servidorId');
+      const seq = await db.kvLeer<number>('seqServidor');
+      await db.vaciarTodo();
+      await db.kvGuardar('dispositivo', dispositivo);
+      if (servidorId) await db.kvGuardar('servidorId', servidorId);
+      if (seq) await db.kvGuardar('seqServidor', seq);
       await db.kvGuardar('ajustes', d.ajustes);
-      await db.kvGuardar('enEspera', d.enEspera ?? []);
       await db.kvGuardar('hayDemo', ventas.some((v) => v.demo));
       await db.kvGuardar('ultimoRespaldo', Date.now());
       await db.guardarVarios('categorias', d.categorias ?? []);
       await db.guardarVarios('productos', d.productos);
+      await db.guardarVarios('espera', d.enEspera ?? []);
       await db.guardarVarios('ventas', ventas);
+      if (Array.isArray(d.insumos)) {
+        await db.guardarVarios('insumos', d.insumos);
+        await db.guardarVarios('movimientos', d.movimientos ?? []);
+        await db.guardarVarios('turnos', d.turnos ?? []);
+        await db.kvGuardar('inventarioListo', true);
+      }
+      await db.kvGuardar('stock', await db.sumarStock());
+      // Conectado a una caja principal: el respaldo también se le envía
+      if (sincro.sincroActiva()) await get().subirTodo();
       await recargar();
     },
   };
 });
 
-/** Productos con stock bajo o agotados (para la campana de avisos) */
-export function alertasStock(productos: Producto[]): Producto[] {
-  return productos.filter((p) => !p.disponible || (p.controlStock && p.stock <= p.stockMinimo));
+/** Insumos bajos o agotados (para la campana de avisos) */
+export function alertasStock(insumos: Insumo[], stock: Record<string, number>): Insumo[] {
+  return insumos.filter((i) => (stock[i.id] ?? 0) <= i.stockMinimo);
 }
 
-export function estaAgotado(p: Producto): boolean {
-  return !p.disponible || (p.controlStock && p.stock <= 0);
+/** ¿Se puede vender al menos una unidad de este producto? (insumos contados) */
+export function estaAgotado(p: Producto, insumos: Map<string, Insumo>, stock: Record<string, number>): boolean {
+  if (!p.disponible) return true;
+  for (const r of p.receta ?? []) {
+    const ins = insumos.get(r.insumoId);
+    if (ins?.bloquear && (stock[r.insumoId] ?? 0) < r.cantidad - 1e-9) return true;
+  }
+  return false;
+}
+
+/** ¿Algún insumo de la receta está en o por debajo del mínimo? */
+export function insumoBajo(p: Producto, insumos: Map<string, Insumo>, stock: Record<string, number>): Insumo | null {
+  for (const r of p.receta ?? []) {
+    const ins = insumos.get(r.insumoId);
+    if (ins && (stock[r.insumoId] ?? 0) <= ins.stockMinimo) return ins;
+  }
+  return null;
+}
+
+export function turnoAbierto(s: { turnos: TurnoCaja[]; dispositivo: Dispositivo }): TurnoCaja | null {
+  return s.turnos.find((t) => t.dispositivo === s.dispositivo.id && t.estado === 'abierta') ?? null;
 }

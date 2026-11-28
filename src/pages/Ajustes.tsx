@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Database, Download, MonitorSmartphone, Percent, Plus, Printer, ReceiptText, RotateCcw, Store, Trash2, Upload, Users } from 'lucide-react';
+import { Database, Download, MonitorSmartphone, Network, Percent, Plus, Printer, ReceiptText, RotateCcw, Store, Trash2, Upload, Users, Wifi, WifiOff } from 'lucide-react';
 import { useTienda } from '../lib/store';
 import { calcularTotales, descargarArchivo, fecha, leerNumero, numeroComprobante } from '../lib/calculos';
-import { contar, espacioUsado } from '../lib/db';
+import { contar, espacioUsado, mayorNumero } from '../lib/db';
+import { listarEquipos } from '../lib/sincro';
 import type { Venta } from '../lib/tipos';
 import { Interruptor } from '../components/comunes';
 
@@ -34,14 +35,22 @@ export function Ajustes() {
   const [puedeInstalar, setPuedeInstalar] = useState(!!eventoInstalar);
   const instalada = window.matchMedia('(display-mode: standalone)').matches;
   const hayDemo = useTienda((s) => s.hayDemo);
-  const minimoNumero = useTienda((s) => s.mayorNumero) + 1;
+  const dispositivo = useTienda((s) => s.dispositivo);
+  const guardarDispositivo = useTienda((s) => s.guardarDispositivo);
+  const red = useTienda((s) => s.red);
+  const conectado = red.estado !== 'solo';
+  const [minimoNumero, setMinimoNumero] = useState(1);
+  useEffect(() => {
+    void mayorNumero(dispositivo.punto).then((m) => setMinimoNumero(m + 1));
+  }, [dispositivo.punto, dispositivo.siguienteNumero]);
   const ultimoRespaldo = useTienda((s) => s.ultimoRespaldo);
   const [espacio, setEspacio] = useState<{ usado: number; total: number } | null>(null);
   useEffect(() => {
     void espacioUsado().then(setEspacio);
   }, []);
   const diasSinRespaldo = ultimoRespaldo ? Math.floor((Date.now() - ultimoRespaldo) / 86_400_000) : null;
-  const [numTxt, setNumTxt] = useState(String(ajustes.siguienteNumero));
+  const [numTxt, setNumTxt] = useState(String(dispositivo.siguienteNumero));
+  useEffect(() => setNumTxt(String(dispositivo.siguienteNumero)), [dispositivo.siguienteNumero]);
 
   useEffect(() => {
     const fn = () => setPuedeInstalar(true);
@@ -62,7 +71,8 @@ export function Ajustes() {
       id: 'prueba',
       numero: 0,
       fecha: Date.now(),
-      cajero: ajustes.cajeroActual,
+      cajero: dispositivo.cajeroActual,
+      punto: dispositivo.punto,
       tipo: 'local',
       cliente: 'PRUEBA DE IMPRESIÓN',
       clienteDoc: '',
@@ -84,11 +94,13 @@ export function Ajustes() {
       <div className="pagina-cabecera">
         <h1>
           Ajustes
-          <small>Los cambios se guardan solos en este dispositivo</small>
+          <small>{conectado ? 'Los datos del negocio se comparten con todos los equipos; el comprobante y la impresora son de este equipo' : 'Los cambios se guardan solos en este equipo'}</small>
         </h1>
       </div>
 
       <div className="grilla-ajustes">
+        <TarjetaRed />
+
         <div className="tarjeta">
           <h3>
             <Store size={18} /> Datos del negocio
@@ -146,13 +158,13 @@ export function Ajustes() {
           </div>
 
           <h3 style={{ marginTop: 18 }}>
-            <ReceiptText size={18} /> Comprobante
+            <ReceiptText size={18} /> Comprobante e impresora de este equipo
           </h3>
           <div className="campo" style={{ marginBottom: 8 }}>
             <span>Ancho del papel de la impresora</span>
             <div className="segmentado">
               {([80, 58] as const).map((a) => (
-                <button key={a} className={ajustes.anchoRecibo === a ? 'activo' : ''} onClick={() => void guardarAjustes({ anchoRecibo: a })}>
+                <button key={a} className={dispositivo.anchoRecibo === a ? 'activo' : ''} onClick={() => guardarDispositivo({ anchoRecibo: a })}>
                   {a} mm
                 </button>
               ))}
@@ -163,11 +175,11 @@ export function Ajustes() {
               <b>Imprimir automáticamente al cobrar</b>
               <small>Abre la impresión apenas se confirma el pago</small>
             </span>
-            <Interruptor etiqueta="Imprimir al cobrar" encendido={ajustes.imprimirAlCobrar} onCambio={(v) => void guardarAjustes({ imprimirAlCobrar: v })} />
+            <Interruptor etiqueta="Imprimir al cobrar" encendido={dispositivo.imprimirAlCobrar} onCambio={(v) => guardarDispositivo({ imprimirAlCobrar: v })} />
           </div>
           <div className="fila-campos" style={{ alignItems: 'end' }}>
             <label className="campo">
-              <span>Próximo número de comprobante</span>
+              <span>Próximo comprobante (punto {dispositivo.punto})</span>
               <input
                 className="entrada"
                 inputMode="numeric"
@@ -176,8 +188,8 @@ export function Ajustes() {
                 onBlur={() => {
                   const v = Math.max(minimoNumero, Math.floor(leerNumero(numTxt)) || minimoNumero);
                   setNumTxt(String(v));
-                  void guardarAjustes({ siguienteNumero: v });
-                  if (v !== Math.floor(leerNumero(numTxt))) avisar(`El número no puede ser menor que ${numeroComprobante(minimoNumero)}`, 'info');
+                  guardarDispositivo({ siguienteNumero: v });
+                  if (v !== Math.floor(leerNumero(numTxt))) avisar(`El número no puede ser menor que ${numeroComprobante(minimoNumero, dispositivo.punto)}`, 'info');
                 }}
               />
             </label>
@@ -202,7 +214,7 @@ export function Ajustes() {
                 </span>
                 <span>
                   {c}
-                  {c === ajustes.cajeroActual && <small style={{ color: 'var(--verde-600)', fontWeight: 700 }}> · en turno</small>}
+                  {c === dispositivo.cajeroActual && <small style={{ color: 'var(--verde-600)', fontWeight: 700 }}> · atiende aquí</small>}
                 </span>
                 <button
                   className="mini-boton peligro"
@@ -210,7 +222,8 @@ export function Ajustes() {
                   aria-label={`Quitar a ${c}`}
                   onClick={() => {
                     const cajeros = ajustes.cajeros.filter((x) => x !== c);
-                    void guardarAjustes({ cajeros, cajeroActual: c === ajustes.cajeroActual ? cajeros[0] : ajustes.cajeroActual });
+                    guardarAjustes({ cajeros });
+                    if (c === dispositivo.cajeroActual) guardarDispositivo({ cajeroActual: cajeros[0] });
                   }}
                 >
                   <Trash2 size={15} />
@@ -350,17 +363,110 @@ export function Ajustes() {
             <button
               className="boton peligro"
               onClick={async () => {
+                if (conectado) {
+                  if (await confirmar({ titulo: '¿Volver a descargar todo?', texto: 'Este equipo borra su copia y la vuelve a descargar desde la caja principal. Los datos de la caja principal no se tocan.', boton: 'Descargar de nuevo' })) {
+                    await restablecerTodo();
+                    avisar('Datos descargados de nuevo', 'info');
+                  }
+                  return;
+                }
                 if (await confirmar({ titulo: '¿Restablecer la app de fábrica?', texto: 'Se borra TODO (menú, fotos, ventas y ajustes) y vuelve el menú de ejemplo. No se puede deshacer: descarga un respaldo antes.', boton: 'Restablecer todo', peligro: true })) {
                   await restablecerTodo();
                   avisar('App restablecida', 'info');
                 }
               }}
             >
-              <RotateCcw size={18} /> Restablecer todo de fábrica
+              <RotateCcw size={18} /> {conectado ? 'Volver a descargar todo desde la caja principal' : 'Restablecer todo de fábrica'}
             </button>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Este equipo, su punto de emisión y la conexión con la caja principal */
+function TarjetaRed() {
+  const dispositivo = useTienda((s) => s.dispositivo);
+  const guardarDispositivo = useTienda((s) => s.guardarDispositivo);
+  const red = useTienda((s) => s.red);
+  const [nombre, setNombre] = useState(dispositivo.nombre);
+  const [equipos, setEquipos] = useState<{ equipos: { id: string; nombre: string; punto: string; visto: number; direccion: string }[]; conectados: number } | null>(null);
+  useEffect(() => {
+    if (red.estado !== 'conectado') return;
+    let vigente = true;
+    const leer = () => void listarEquipos().then((e) => vigente && setEquipos(e));
+    leer();
+    const t = setInterval(leer, 15000);
+    return () => {
+      vigente = false;
+      clearInterval(t);
+    };
+  }, [red.estado]);
+
+  const estadoTexto: Record<typeof red.estado, string> = {
+    solo: 'Funcionando solo en este equipo',
+    buscando: 'Conectando con la caja principal…',
+    conectado: 'Conectado a la caja principal',
+    'sin-conexion': 'Sin conexión con la caja principal',
+  };
+
+  return (
+    <div className="tarjeta">
+      <h3>
+        <Network size={18} /> Este equipo y la red
+      </h3>
+      <div className={`estado-red ${red.estado}`}>
+        {red.estado === 'conectado' ? <Wifi size={20} /> : <WifiOff size={20} />}
+        <span>
+          <b>{estadoTexto[red.estado]}</b>
+          <small>
+            {red.estado === 'solo' && 'Para compartir datos con tablets y celulares, abre la app con el ícono “Cafetería POS” de la computadora de la caja.'}
+            {red.estado === 'conectado' && (red.pendientes ? `Enviando ${red.pendientes} cambios…` : 'Todo enviado. Los cambios de los otros equipos llegan al instante.')}
+            {red.estado === 'sin-conexion' && `Puedes seguir vendiendo: ${red.pendientes ? `${red.pendientes} cambios esperan` : 'los cambios esperan'} y se envían solos cuando vuelva la conexión. Revisa que la computadora de la caja esté prendida y en el mismo WiFi.`}
+          </small>
+        </span>
+      </div>
+      <div className="fila-campos" style={{ marginTop: 12 }}>
+        <label className="campo">
+          <span>Nombre de este equipo</span>
+          <input className="entrada" value={nombre} onChange={(e) => setNombre(e.target.value)} onBlur={() => nombre.trim() && nombre.trim() !== dispositivo.nombre && guardarDispositivo({ nombre: nombre.trim() })} placeholder="Ej. Caja, Tablet barra" />
+        </label>
+        <label className="campo">
+          <span>Punto de emisión</span>
+          <input className="entrada" value={dispositivo.punto} disabled />
+        </label>
+      </div>
+      {red.direcciones.length > 0 && (
+        <div className="conectar-otro">
+          <b>Para conectar una tablet o celular</b>
+          <small>Conéctalo al mismo WiFi y abre en su navegador (Chrome):</small>
+          {red.direcciones.map((d) => (
+            <code key={d}>{d}</code>
+          ))}
+        </div>
+      )}
+      {equipos && equipos.equipos.length > 0 && (
+        <>
+          <div className="campo-titulo" style={{ margin: '14px 0 8px' }}>
+            Equipos registrados
+          </div>
+          <div className="lista-simple">
+            {equipos.equipos.map((e) => (
+              <div className="item" key={e.id}>
+                <span className="avatar" style={{ width: 32, height: 32, fontSize: 12 }}>
+                  {e.punto}
+                </span>
+                <span>
+                  {e.nombre}
+                  {e.id === dispositivo.id && <small style={{ color: 'var(--verde-600)', fontWeight: 700 }}> · este equipo</small>}
+                  <div className="ayuda">Visto por última vez: {fecha(e.visto)}</div>
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Bike, ChevronDown, Coffee, ListOrdered, Pause, Percent, Search, ShoppingBag, StickyNote, Trash2, Utensils, ArrowRight, X, SearchX } from 'lucide-react';
-import { estaAgotado, useTienda } from '../lib/store';
+import { estaAgotado, insumoBajo, turnoAbierto, useTienda } from '../lib/store';
 import { calcularTotales, contarUnidades, dinero, NOMBRE_TIPO, numeroComprobante, precioUnitario, totalLinea, cuantos } from '../lib/calculos';
 import type { Arte, LineaPedido, Producto, TipoPedido } from '../lib/tipos';
 import { Ilustracion, ImagenProducto } from '../components/Ilustracion';
@@ -9,6 +9,7 @@ import { ModalPersonalizar } from '../components/ModalPersonalizar';
 import { ModalDescuento } from '../components/ModalDescuento';
 import { ModalCobro } from '../components/ModalCobro';
 import { ModalEspera } from '../components/ModalEspera';
+import { ModalAbrirCaja } from '../components/ModalAbrirCaja';
 
 const ICONO_TIPO: Record<TipoPedido, typeof Utensils> = { local: Utensils, llevar: ShoppingBag, domicilio: Bike };
 
@@ -56,6 +57,8 @@ function normalizar(s: string) {
 function Catalogo({ onPersonalizar }: { onPersonalizar: (p: Producto) => void }) {
   const categorias = useTienda((s) => s.categorias);
   const productos = useTienda((s) => s.productos);
+  const insumos = useTienda((s) => s.insumos);
+  const stock = useTienda((s) => s.stock);
   const lineas = useTienda((s) => s.pedido.lineas);
   const [categoria, setCategoria] = useState<string>('todos');
   const [busqueda, setBusqueda] = useState('');
@@ -86,16 +89,30 @@ function Catalogo({ onPersonalizar }: { onPersonalizar: (p: Producto) => void })
     });
   }, [productos, categoria, busqueda]);
 
+  // Estado de cada producto según el inventario: agotado, poco stock o normal
+  const estados = useMemo(() => {
+    const mapa = new Map(insumos.map((x) => [x.id, x]));
+    const m = new Map<string, { agotado: boolean; aviso: string }>();
+    for (const p of productos) {
+      const agotado = estaAgotado(p, mapa, stock);
+      const bajo = agotado ? null : insumoBajo(p, mapa, stock);
+      const aviso = bajo ? (bajo.unidad === 'unid' ? `Quedan ${Math.max(0, Math.floor(stock[bajo.id] ?? 0))}` : 'Stock bajo') : '';
+      m.set(p.id, { agotado, aviso });
+    }
+    return m;
+  }, [productos, insumos, stock]);
+
   const resumenCat = useMemo(() => {
     const m = new Map<string, { n: number; reponer: boolean }>();
     for (const p of productos) {
       const r = m.get(p.categoriaId) ?? { n: 0, reponer: false };
       r.n++;
-      if (p.controlStock && p.stock <= p.stockMinimo) r.reponer = true;
+      const e = estados.get(p.id);
+      if (e && (e.agotado || e.aviso)) r.reponer = true;
       m.set(p.categoriaId, r);
     }
     return m;
-  }, [productos]);
+  }, [productos, estados]);
   const hayReponer = useMemo(() => [...resumenCat.values()].some((r) => r.reponer), [resumenCat]);
   const elegirCategoria = useCallback((id: string) => {
     setCategoria(id);
@@ -132,7 +149,7 @@ function Catalogo({ onPersonalizar }: { onPersonalizar: (p: Producto) => void })
           </div>
         )}
         {visibles.map((p) => (
-          <TarjetaProducto key={p.id} p={p} cantidad={enPedido.get(p.id) ?? 0} onPersonalizar={onPersonalizar} />
+          <TarjetaProducto key={p.id} p={p} cantidad={enPedido.get(p.id) ?? 0} agotado={estados.get(p.id)?.agotado ?? false} aviso={estados.get(p.id)?.aviso ?? ''} onPersonalizar={onPersonalizar} />
         ))}
       </div>
     </section>
@@ -140,9 +157,7 @@ function Catalogo({ onPersonalizar }: { onPersonalizar: (p: Producto) => void })
 }
 
 /** Tarjeta de producto: solo se vuelve a dibujar si cambia ese producto o su cantidad en el pedido */
-const TarjetaProducto = memo(function TarjetaProducto({ p, cantidad, onPersonalizar }: { p: Producto; cantidad: number; onPersonalizar: (p: Producto) => void }) {
-  const agotado = estaAgotado(p);
-  const bajo = !agotado && p.controlStock && p.stock <= p.stockMinimo;
+const TarjetaProducto = memo(function TarjetaProducto({ p, cantidad, agotado, aviso, onPersonalizar }: { p: Producto; cantidad: number; agotado: boolean; aviso: string; onPersonalizar: (p: Producto) => void }) {
   const abrir = () => (agotado ? useTienda.getState().avisar(`${p.nombre} no está disponible`, 'error') : onPersonalizar(p));
   return (
     <article className={`tarjeta-producto ${agotado ? 'agotado' : ''} ${cantidad ? 'en-pedido' : ''}`}>
@@ -150,7 +165,7 @@ const TarjetaProducto = memo(function TarjetaProducto({ p, cantidad, onPersonali
         <ImagenProducto foto={p.foto} arte={p.arte} tono={p.tono} nombre={p.nombre} />
       </button>
       {agotado && <span className="insignia-estado">Agotado</span>}
-      {bajo && <span className="insignia-estado bajo">Quedan {p.stock}</span>}
+      {aviso && <span className="insignia-estado bajo">{aviso}</span>}
       {cantidad > 0 && <span className="insignia-cantidad">{cantidad}</span>}
       <div className="pie">
         <button className="datos" onClick={abrir} disabled={agotado}>
@@ -192,7 +207,13 @@ function PanelPedido({ abierto, onCerrar, onEditarLinea }: { abierto: boolean; o
   const limpiarPedido = useTienda((s) => s.limpiarPedido);
   const ponerEnEspera = useTienda((s) => s.ponerEnEspera);
   const confirmar = useTienda((s) => s.confirmar);
-  const [modal, setModal] = useState<null | 'descuento' | 'cobro' | 'espera' | 'nota'>(null);
+  const [modal, setModal] = useState<null | 'descuento' | 'cobro' | 'espera' | 'nota' | 'abrir-caja'>(null);
+  const siguiente = useTienda((s) => s.dispositivo.siguienteNumero);
+  const punto = useTienda((s) => s.dispositivo.punto);
+  const pedirCaja = useTienda((s) => s.dispositivo.pedirCaja);
+  const cajaAbierta = useTienda((s) => !!turnoAbierto(s));
+  // Antes del primer cobro se pide abrir la caja (con el dinero inicial)
+  const irACobrar = () => setModal(pedirCaja && !cajaAbierta ? 'abrir-caja' : 'cobro');
 
   const totales = calcularTotales(pedido, ajustes);
   const vacio = pedido.lineas.length === 0;
@@ -221,7 +242,7 @@ function PanelPedido({ abierto, onCerrar, onEditarLinea }: { abierto: boolean; o
         </button>
         <div className="titulo">
           <b>Comprobante de venta</b>
-          <span className="tabular">#{numeroComprobante(ajustes.siguienteNumero)}</span>
+          <span className="tabular">#{numeroComprobante(siguiente, punto)}</span>
         </div>
         <button className="boton-icono" onClick={vaciar} disabled={vacio} aria-label="Vaciar pedido" title="Vaciar pedido">
           <Trash2 size={18} color={vacio ? 'var(--borde-fuerte)' : 'var(--rojo)'} />
@@ -331,7 +352,7 @@ function PanelPedido({ abierto, onCerrar, onEditarLinea }: { abierto: boolean; o
             <b>{dinero(totales.total)}</b>
           </div>
         </div>
-        <button className="boton-cobrar" disabled={vacio} onClick={() => setModal('cobro')}>
+        <button className="boton-cobrar" disabled={vacio} onClick={irACobrar}>
           <span className="flecha">
             <ArrowRight size={22} />
           </span>
@@ -340,6 +361,7 @@ function PanelPedido({ abierto, onCerrar, onEditarLinea }: { abierto: boolean; o
       </div>
 
       {modal === 'descuento' && <ModalDescuento onCerrar={() => setModal(null)} />}
+      {modal === 'abrir-caja' && <ModalAbrirCaja onCerrar={() => setModal(null)} onAbierta={() => setModal('cobro')} />}
       {modal === 'cobro' && (
         <ModalCobro
           onCerrar={() => setModal(null)}

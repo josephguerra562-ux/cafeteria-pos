@@ -10,8 +10,10 @@ export function dinero(n: number): string {
   return fmtDinero.format(r2(n));
 }
 
-export function numeroComprobante(n: number): string {
-  return String(n).padStart(6, '0');
+/** 000123, o 002-000123 si se indica el punto de emisión del equipo */
+export function numeroComprobante(n: number, punto?: string): string {
+  const num = String(n).padStart(6, '0');
+  return punto ? `${punto}-${num}` : num;
 }
 
 export function precioUnitario(l: Pick<LineaPedido, 'precioBase' | 'mods'>): number {
@@ -64,7 +66,8 @@ export const NOMBRE_TIPO: Record<TipoPedido, string> = {
   domicilio: 'Domicilio',
 };
 
-export const NOMBRE_METODO: Record<MetodoPago, string> = {
+export const NOMBRE_METODO: Record<MetodoPago | 'mixto', string> = {
+  mixto: 'Pago mixto',
   efectivo: 'Efectivo',
   tarjeta: 'Tarjeta',
   transferencia: 'Transferencia',

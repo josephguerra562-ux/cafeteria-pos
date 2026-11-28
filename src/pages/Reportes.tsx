@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Download, Printer, Receipt, ShoppingBasket, TicketPercent, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import { Download, PackageOpen, Printer, Receipt, ShoppingBasket, TicketPercent, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { useTienda } from '../lib/store';
 import { useVentasRango } from '../lib/ventas';
 import { descargarArchivo, dinero, fecha, hora, inicioDelDia, NOMBRE_METODO, NOMBRE_TIPO, numeroComprobante, r2, totalLinea } from '../lib/calculos';
 import type { MetodoPago, TipoPedido } from '../lib/tipos';
 import { resumirVentas } from '../components/Recibo';
+import { partesDePago } from '../lib/caja';
 import { ImagenProducto } from '../components/Ilustracion';
 import { AvisoDemo } from './Pedidos';
 
@@ -23,7 +24,8 @@ function desdeFechaInput(s: string) {
 export function Reportes() {
   const productos = useTienda((s) => s.productos);
   const categorias = useTienda((s) => s.categorias);
-  const imprimirCierre = useTienda((s) => s.imprimirCierre);
+  const imprimir = useTienda((s) => s.imprimir);
+  const insumos = useTienda((s) => s.insumos);
   const [rango, setRango] = useState<Rango>('hoy');
   const [otroDesde, setOtroDesde] = useState(aFechaInput(Date.now() - 6 * DIA));
   const [otroHasta, setOtroHasta] = useState(aFechaInput(Date.now()));
@@ -101,6 +103,27 @@ export function Reportes() {
     return out;
   }, [pagadas, desde, hasta, dias]);
 
+  // Costo de los insumos gastados (según las recetas) y margen bruto
+  const costos = useMemo(() => {
+    const costo = new Map(insumos.map((i) => [i.id, i.costo]));
+    let gastado = 0;
+    let base = 0;
+    let n = 0;
+    for (const v of pagadas) {
+      if (!v.consumo?.length) continue;
+      n++;
+      base += v.totales.subtotal;
+      for (const c of v.consumo) gastado += c.cantidad * (costo.get(c.insumoId) ?? 0);
+    }
+    return { n, costo: r2(gastado), margen: base > 0 ? Math.round(((base - gastado) / base) * 100) : 0 };
+  }, [pagadas, insumos]);
+
+  const porEquipo = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const v of pagadas) m.set(v.punto ?? '001', (m.get(v.punto ?? '001') ?? 0) + v.totales.total);
+    return [...m.entries()].sort().map(([punto, valor]) => ({ nombre: `Punto ${punto}`, valor: r2(valor) }));
+  }, [pagadas]);
+
   const porTipo = useMemo(() => {
     const m: Record<TipoPedido, number> = { local: 0, llevar: 0, domicilio: 0 };
     for (const v of pagadas) m[v.tipo] += v.totales.total;
@@ -130,7 +153,7 @@ export function Reportes() {
     const filas = [['Número', 'Fecha', 'Hora', 'Estado', 'Cajero', 'Tipo', 'Mesa/Detalle', 'Cliente', 'CI/RUC', 'Productos', 'Forma de pago', 'Bruto', 'Descuento', 'Subtotal sin IVA', 'IVA', 'Total']];
     for (const v of [...lista].sort((a, b) => a.fecha - b.fecha)) {
       filas.push([
-        numeroComprobante(v.numero),
+        numeroComprobante(v.numero, v.punto),
         fecha(v.fecha),
         hora(v.fecha),
         v.estado === 'anulado' ? 'Anulado' : 'Pagado',
@@ -140,7 +163,7 @@ export function Reportes() {
         v.cliente,
         v.clienteDoc,
         v.lineas.map((l) => `${l.cantidad}x ${l.nombre}`).join(' | '),
-        NOMBRE_METODO[v.pago.metodo],
+        partesDePago(v).length > 1 ? partesDePago(v).map((p) => `${NOMBRE_METODO[p.metodo]} ${p.monto.toFixed(2).replace('.', ',')}`).join(' + ') : NOMBRE_METODO[partesDePago(v)[0].metodo],
         ...[v.totales.bruto, v.totales.descuento, v.totales.subtotal, v.totales.iva, v.totales.total].map((n) => n.toFixed(2).replace('.', ',')),
       ]);
     }
@@ -158,8 +181,8 @@ export function Reportes() {
         <button className="boton" onClick={exportar} disabled={lista.length === 0}>
           <Download size={18} /> Exportar a Excel (CSV)
         </button>
-        <button className="boton primario" onClick={() => imprimirCierre(lista, titulo)} disabled={cargando}>
-          <Printer size={18} /> Imprimir cierre de caja
+        <button className="boton primario" onClick={() => imprimir({ tipo: 'resumen', ventas: lista, titulo })} disabled={cargando}>
+          <Printer size={18} /> Imprimir resumen
         </button>
       </div>
 
@@ -195,6 +218,7 @@ export function Reportes() {
         <Kpi etiqueta="Pedidos cobrados" icono={<Receipt size={16} />} valor={String(r.pedidos)} actual={r.pedidos} previo={rAnt.pedidos} nota={r.anulados ? `${r.anulados} anulados` : 'Sin anulaciones'} />
         <Kpi etiqueta="Ticket promedio" icono={<ShoppingBasket size={16} />} valor={dinero(ticket)} nota="Lo que gasta cada cliente" />
         <Kpi etiqueta="Descuentos dados" icono={<TicketPercent size={16} />} valor={dinero(r.descuentos)} nota={`IVA cobrado: ${dinero(r.iva)}`} />
+        {costos.n > 0 && <Kpi etiqueta="Costo de insumos" icono={<PackageOpen size={16} />} valor={dinero(costos.costo)} nota={`Margen bruto ${costos.margen}% (${costos.n} ventas con receta)`} />}
       </div>
 
       {cargando ? (
@@ -248,6 +272,12 @@ export function Reportes() {
             />
             <h3 style={{ marginTop: 22 }}>Tipo de pedido</h3>
             <BarrasH datos={porTipo} total={r.total} />
+            {porEquipo.length > 1 && (
+              <>
+                <h3 style={{ marginTop: 22 }}>Ventas por equipo</h3>
+                <BarrasH datos={porEquipo} total={r.total} />
+              </>
+            )}
           </div>
           <div className="tarjeta doble">
             <h3>Ventas por categoría</h3>

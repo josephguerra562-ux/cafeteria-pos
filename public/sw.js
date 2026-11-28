@@ -22,7 +22,10 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // La conexión con la caja principal (ventas, cambios, avisos en vivo) nunca se guarda en copia
+  if (url.pathname.includes('/api/')) return;
   if (req.mode === 'navigate') {
     // La app abre al instante desde la copia guardada (aunque el WiFi esté lento o caído).
     // Las versiones nuevas llegan solas: el navegador revisa sw.js y descarga la nueva copia.

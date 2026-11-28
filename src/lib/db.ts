@@ -1,11 +1,12 @@
 // Almacenamiento local en el dispositivo (IndexedDB): funciona sin internet.
-import type { Venta } from './tipos';
+import type { Cambio, Coleccion, Movimiento, TurnoCaja, Venta } from './tipos';
 
 const NOMBRE_DB = 'cafeteria-pos';
-// v2: índices por fecha y número en las ventas (para no cargar todo el historial al abrir)
-const VERSION = 2;
-export type Almacen = 'kv' | 'productos' | 'categorias' | 'ventas';
-type AlmacenDatos = Exclude<Almacen, 'kv'>;
+// v2: índices por fecha y número en ventas
+// v3: inventario (insumos, movimientos), caja (turnos), pedidos en espera, cola de envío y punto de emisión
+const VERSION = 3;
+export type Almacen = 'kv' | 'productos' | 'categorias' | 'ventas' | 'insumos' | 'movimientos' | 'turnos' | 'espera' | 'salida';
+type AlmacenDatos = Exclude<Almacen, 'kv' | 'salida'>;
 
 let conexion: Promise<IDBDatabase> | null = null;
 
@@ -13,15 +14,36 @@ function abrir(): Promise<IDBDatabase> {
   if (conexion) return conexion;
   conexion = new Promise((resolve, reject) => {
     const req = indexedDB.open(NOMBRE_DB, VERSION);
-    req.onupgradeneeded = () => {
+    req.onupgradeneeded = (ev) => {
       const db = req.result;
       const tx = req.transaction!;
-      if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
-      if (!db.objectStoreNames.contains('productos')) db.createObjectStore('productos', { keyPath: 'id' });
-      if (!db.objectStoreNames.contains('categorias')) db.createObjectStore('categorias', { keyPath: 'id' });
-      const ventas = db.objectStoreNames.contains('ventas') ? tx.objectStore('ventas') : db.createObjectStore('ventas', { keyPath: 'id' });
+      const viejo = ev.oldVersion;
+      const crear = (n: string, opciones?: IDBObjectStoreParameters) => (db.objectStoreNames.contains(n) ? tx.objectStore(n) : db.createObjectStore(n, opciones));
+      crear('kv');
+      crear('productos', { keyPath: 'id' });
+      crear('categorias', { keyPath: 'id' });
+      const ventas = crear('ventas', { keyPath: 'id' });
       if (!ventas.indexNames.contains('fecha')) ventas.createIndex('fecha', 'fecha');
       if (!ventas.indexNames.contains('numero')) ventas.createIndex('numero', 'numero');
+      if (!ventas.indexNames.contains('punto_numero')) ventas.createIndex('punto_numero', ['punto', 'numero']);
+      crear('insumos', { keyPath: 'id' });
+      const movs = crear('movimientos', { keyPath: 'id' });
+      if (!movs.indexNames.contains('fecha')) movs.createIndex('fecha', 'fecha');
+      const turnos = crear('turnos', { keyPath: 'id' });
+      if (!turnos.indexNames.contains('apertura')) turnos.createIndex('apertura', 'apertura');
+      crear('espera', { keyPath: 'id' });
+      crear('salida', { keyPath: 'clave' });
+      // Ventas de versiones anteriores: pertenecen al punto 001 (la caja principal)
+      if (viejo > 0 && viejo < 3) {
+        const c = ventas.openCursor();
+        c.onsuccess = () => {
+          const cur = c.result;
+          if (!cur) return;
+          const v = cur.value as Venta;
+          if (!v.punto) cur.update({ ...v, punto: '001' });
+          cur.continue();
+        };
+      }
     };
     req.onsuccess = () => {
       const db = req.result;
@@ -67,19 +89,24 @@ export async function kvGuardar(clave: string, valor: unknown): Promise<void> {
   return fin(tx);
 }
 
+export async function kvBorrar(clave: string): Promise<void> {
+  const db = await abrir();
+  const tx = db.transaction('kv', 'readwrite');
+  tx.objectStore('kv').delete(clave);
+  return fin(tx);
+}
+
 export async function leerTodo<T>(almacen: AlmacenDatos): Promise<T[]> {
   const db = await abrir();
   return esperar(db.transaction(almacen).objectStore(almacen).getAll()) as Promise<T[]>;
 }
 
 export async function guardar(almacen: AlmacenDatos, valor: unknown): Promise<void> {
-  const db = await abrir();
-  const tx = db.transaction(almacen, 'readwrite');
-  tx.objectStore(almacen).put(valor);
-  return fin(tx);
+  return guardarVarios(almacen, [valor]);
 }
 
 export async function guardarVarios(almacen: AlmacenDatos, valores: unknown[]): Promise<void> {
+  if (!valores.length) return;
   const db = await abrir();
   const tx = db.transaction(almacen, 'readwrite');
   const st = tx.objectStore(almacen);
@@ -101,10 +128,20 @@ export async function vaciar(almacen: Almacen): Promise<void> {
   return fin(tx);
 }
 
-export async function contar(almacen: AlmacenDatos): Promise<number> {
+export async function vaciarTodo(): Promise<void> {
+  const db = await abrir();
+  const nombres: Almacen[] = ['kv', 'productos', 'categorias', 'ventas', 'insumos', 'movimientos', 'turnos', 'espera', 'salida'];
+  const tx = db.transaction(nombres, 'readwrite');
+  for (const n of nombres) tx.objectStore(n).clear();
+  return fin(tx);
+}
+
+export async function contar(almacen: AlmacenDatos | 'salida'): Promise<number> {
   const db = await abrir();
   return esperar(db.transaction(almacen).objectStore(almacen).count());
 }
+
+/* ───────── Ventas ───────── */
 
 /** Ventas con fecha en [desde, hasta) usando el índice (no recorre todo el historial) */
 export async function ventasEntre(desde: number, hasta: number): Promise<Venta[]> {
@@ -113,36 +150,145 @@ export async function ventasEntre(desde: number, hasta: number): Promise<Venta[]
   return esperar(db.transaction('ventas').objectStore('ventas').index('fecha').getAll(rango)) as Promise<Venta[]>;
 }
 
-export async function ventaPorNumero(numero: number): Promise<Venta | undefined> {
+export async function ventasPorNumero(numero: number): Promise<Venta[]> {
   const db = await abrir();
-  return esperar(db.transaction('ventas').objectStore('ventas').index('numero').get(numero)) as Promise<Venta | undefined>;
+  return esperar(db.transaction('ventas').objectStore('ventas').index('numero').getAll(numero)) as Promise<Venta[]>;
 }
 
-/** Número de comprobante más alto guardado (0 si no hay ventas) */
-export async function mayorNumero(): Promise<number> {
+/** Número de comprobante más alto guardado para un punto de emisión (0 si no hay) */
+export async function mayorNumero(punto: string): Promise<number> {
   const db = await abrir();
-  const cursor = await esperar(db.transaction('ventas').objectStore('ventas').index('numero').openCursor(null, 'prev'));
+  const rango = IDBKeyRange.bound([punto, -Infinity], [punto, Infinity]);
+  const cursor = await esperar(db.transaction('ventas').objectStore('ventas').index('punto_numero').openCursor(rango, 'prev'));
   return cursor ? (cursor.value as Venta).numero : 0;
 }
 
-/** Borra solo las ventas de ejemplo; devuelve cuántas borró */
-export async function borrarVentasDemo(): Promise<number> {
+/** Ids de las ventas de ejemplo */
+export async function idsDemo(almacen: 'ventas' | 'movimientos'): Promise<string[]> {
   const db = await abrir();
-  const tx = db.transaction('ventas', 'readwrite');
-  let n = 0;
-  const req = tx.objectStore('ventas').openCursor();
-  req.onsuccess = () => {
-    const c = req.result;
-    if (!c) return;
-    if ((c.value as Venta).demo) {
-      c.delete();
-      n++;
-    }
-    c.continue();
-  };
-  await fin(tx);
-  return n;
+  const ids: string[] = [];
+  await new Promise<void>((resolve, reject) => {
+    const req = db.transaction(almacen).objectStore(almacen).openCursor();
+    req.onsuccess = () => {
+      const c = req.result;
+      if (!c) return resolve();
+      if ((c.value as { demo?: boolean }).demo) ids.push(c.value.id);
+      c.continue();
+    };
+    req.onerror = () => reject(req.error);
+  });
+  return ids;
 }
+
+export async function borrarVarios(almacen: AlmacenDatos, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const db = await abrir();
+  const tx = db.transaction(almacen, 'readwrite');
+  const st = tx.objectStore(almacen);
+  for (const id of ids) st.delete(id);
+  return fin(tx);
+}
+
+/* ───────── Inventario y caja ───────── */
+
+export async function movimientosEntre(desde: number, hasta: number): Promise<Movimiento[]> {
+  const db = await abrir();
+  const rango = Number.isFinite(hasta) ? IDBKeyRange.bound(desde, hasta, false, true) : IDBKeyRange.lowerBound(desde);
+  return esperar(db.transaction('movimientos').objectStore('movimientos').index('fecha').getAll(rango)) as Promise<Movimiento[]>;
+}
+
+/** Suma todos los movimientos para obtener el stock de cada insumo (se usa solo si falta el resumen) */
+export async function sumarStock(): Promise<Record<string, number>> {
+  const db = await abrir();
+  const stock: Record<string, number> = {};
+  await new Promise<void>((resolve, reject) => {
+    const req = db.transaction('movimientos').objectStore('movimientos').openCursor();
+    req.onsuccess = () => {
+      const c = req.result;
+      if (!c) return resolve();
+      for (const it of (c.value as Movimiento).items) stock[it.insumoId] = (stock[it.insumoId] ?? 0) + it.cantidad;
+      c.continue();
+    };
+    req.onerror = () => reject(req.error);
+  });
+  return stock;
+}
+
+export async function turnosDesde(desde: number): Promise<TurnoCaja[]> {
+  const db = await abrir();
+  return esperar(db.transaction('turnos').objectStore('turnos').index('apertura').getAll(IDBKeyRange.lowerBound(desde))) as Promise<TurnoCaja[]>;
+}
+
+/* ───────── Cola de envío (cambios que faltan mandar a la caja principal) ───────── */
+
+export interface Pendiente extends Cambio {
+  clave: string;
+}
+
+export async function salidaPoner(cambios: Cambio[]): Promise<void> {
+  if (!cambios.length) return;
+  const db = await abrir();
+  const tx = db.transaction('salida', 'readwrite');
+  const st = tx.objectStore('salida');
+  for (const c of cambios) st.put({ ...c, clave: `${c.coleccion}/${c.id}` });
+  return fin(tx);
+}
+
+export async function salidaLeer(limite: number): Promise<Pendiente[]> {
+  const db = await abrir();
+  return esperar(db.transaction('salida').objectStore('salida').getAll(undefined, limite)) as Promise<Pendiente[]>;
+}
+
+export async function salidaClaves(): Promise<Set<string>> {
+  const db = await abrir();
+  const claves = (await esperar(db.transaction('salida').objectStore('salida').getAllKeys())) as string[];
+  return new Set(claves);
+}
+
+/** Quita de la cola lo que ya se envió (si no cambió mientras tanto) */
+export async function salidaQuitar(enviados: Pendiente[]): Promise<void> {
+  if (!enviados.length) return;
+  const db = await abrir();
+  const tx = db.transaction('salida', 'readwrite');
+  const st = tx.objectStore('salida');
+  for (const p of enviados) {
+    const req = st.get(p.clave);
+    req.onsuccess = () => {
+      const actual = req.result as Pendiente | undefined;
+      if (actual && actual.actualizado === p.actualizado) st.delete(p.clave);
+    };
+  }
+  return fin(tx);
+}
+
+const ALMACEN_DE: Record<Coleccion, AlmacenDatos | 'kv'> = {
+  ventas: 'ventas',
+  productos: 'productos',
+  categorias: 'categorias',
+  insumos: 'insumos',
+  movimientos: 'movimientos',
+  turnos: 'turnos',
+  espera: 'espera',
+  ajustes: 'kv',
+};
+
+/** Guarda en este equipo los cambios que llegaron de la caja principal */
+export async function aplicarCambios(cambios: Cambio[]): Promise<void> {
+  if (!cambios.length) return;
+  const db = await abrir();
+  const almacenes = [...new Set(cambios.map((c) => ALMACEN_DE[c.coleccion]))];
+  const tx = db.transaction(almacenes, 'readwrite');
+  for (const c of cambios) {
+    const st = tx.objectStore(ALMACEN_DE[c.coleccion]);
+    if (c.coleccion === 'ajustes') {
+      if (!c.borrado) st.put(c.datos, 'ajustes');
+    } else if (c.borrado) st.delete(c.id);
+    else st.put(c.datos);
+  }
+  return fin(tx);
+}
+
+/* ───────── Espacio ───────── */
 
 /** Pide al navegador que no borre los datos aunque falte espacio en el equipo */
 export async function pedirAlmacenamientoPersistente(): Promise<boolean> {

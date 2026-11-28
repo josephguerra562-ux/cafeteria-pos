@@ -33,7 +33,8 @@ export function ModalEspera({ onCerrar }: { onCerrar: () => void }) {
                     <div className="numero">{p.cliente || p.mesa || 'Pedido sin nombre'}</div>
                     <div className="cuando">
                       {NOMBRE_TIPO[p.tipo]}
-                      {p.mesa && p.cliente ? ` · ${p.mesa}` : ''} · guardado a las {hora(p.creado)}
+                      {p.mesa && p.cliente ? ` · ${p.mesa}` : ''} · {hora(p.creado)}
+                      {p.nombreDispositivo ? ` · desde ${p.nombreDispositivo}` : ''}
                     </div>
                   </div>
                   <span className="estado preparando">

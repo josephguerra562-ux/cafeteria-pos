@@ -60,6 +60,7 @@ export function ventasDemo(productos: Producto[], ajustes: Ajustes): { ventas: V
       ventas.push({
         id: uid(),
         numero: numero++,
+        punto: '001',
         fecha: momento.getTime(),
         cajero: elegir(ajustes.cajeros.slice(0, 2)),
         tipo,

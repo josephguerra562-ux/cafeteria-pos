@@ -1,13 +1,20 @@
 @echo off
 chcp 65001 >nul
-title Cafeteria POS
+title Cafeteria POS - caja principal
 cd /d "%~dp0"
 
 rem Si ya esta abierta, solo abre el navegador
-powershell -NoProfile -Command "try{Invoke-WebRequest http://localhost:5181 -UseBasicParsing -TimeoutSec 2 | Out-Null; exit 0}catch{exit 1}" >nul 2>&1
+powershell -NoProfile -Command "try{Invoke-WebRequest http://localhost:5181/api/info -UseBasicParsing -TimeoutSec 2 | Out-Null; exit 0}catch{exit 1}" >nul 2>&1
 if %errorlevel%==0 (
   start "" http://localhost:5181
   exit /b
+)
+
+where node >nul 2>&1
+if errorlevel 1 (
+  echo.
+  echo  No se encontro Node.js en esta computadora.
+  goto :error
 )
 
 if not exist node_modules (
@@ -19,23 +26,17 @@ if not exist dist\index.html (
 )
 
 echo.
-echo  ==========================================================
-echo   CAFETERIA POS esta funcionando
-echo   En esta PC:  http://localhost:5181
-echo   En tablet o celular (mismo WiFi), usa una de estas:
-for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /c:"IPv4"') do for /f "tokens=*" %%b in ("%%a") do echo      http://%%b:5181
-echo.
-echo   No cierres esta ventana mientras uses la app.
-echo  ==========================================================
+echo  La primera vez, Windows puede preguntar si permites el acceso a la red:
+echo  marca "Redes privadas" y toca "Permitir" (asi se conectan las tablets).
 echo.
 
-rem Abre el navegador solo cuando la app ya responde
-start "" /min powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 80;$i++){try{Invoke-WebRequest http://localhost:5181 -UseBasicParsing -TimeoutSec 1 | Out-Null; Start-Process 'http://localhost:5181'; break}catch{Start-Sleep -Milliseconds 400}}"
-call npx vite preview
+rem Abre el navegador solo cuando la caja principal ya responde
+start "" /min powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 80;$i++){try{Invoke-WebRequest http://localhost:5181/api/info -UseBasicParsing -TimeoutSec 1 | Out-Null; Start-Process 'http://localhost:5181'; break}catch{Start-Sleep -Milliseconds 400}}"
+node servidor\servidor.mjs
 goto :fin
 
 :error
 echo.
-echo  Algo fallo al preparar la app. Toma una foto de esta ventana y enviasela a Claude.
+echo  Algo fallo al abrir la caja principal. Toma una foto de esta ventana y enviasela a Claude.
 :fin
 pause

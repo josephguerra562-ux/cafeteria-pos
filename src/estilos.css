@@ -2596,3 +2596,294 @@ select.entrada {
     contain: strict;
   }
 }
+
+/* ───────── Red (caja principal) ───────── */
+.chip-red {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--borde);
+  background: var(--blanco);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--gris);
+}
+.chip-red.ok {
+  color: var(--verde-700);
+  border-color: var(--verde-200);
+  background: var(--verde-50);
+}
+.chip-red.mal {
+  color: var(--rojo);
+  border-color: #f3c2bc;
+  background: var(--rojo-suave);
+}
+.estado-red {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--crema-3);
+  color: var(--tinta-2);
+}
+.estado-red b {
+  display: block;
+  color: var(--tinta);
+}
+.estado-red small {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.estado-red.conectado {
+  background: var(--verde-50);
+  color: var(--verde-800);
+}
+.estado-red.sin-conexion {
+  background: var(--rojo-suave);
+  color: var(--rojo);
+}
+.conectar-otro {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--verde-300);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.conectar-otro small {
+  color: var(--gris);
+  font-size: 13px;
+}
+.conectar-otro code {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--verde-700);
+  font-family: inherit;
+  letter-spacing: 0.01em;
+  user-select: all;
+}
+
+/* Menú "Más" del celular */
+.fondo-hoja {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: rgba(15, 35, 24, 0.35);
+  display: flex;
+  align-items: flex-end;
+}
+.hoja-mas {
+  width: 100%;
+  background: var(--blanco);
+  border-radius: 22px 22px 0 0;
+  padding: 10px 10px calc(84px + env(safe-area-inset-bottom));
+  animation: subir 0.18s ease;
+}
+.menu-item.activo {
+  background: var(--verde-50);
+  color: var(--verde-800);
+}
+
+/* ───────── Cobro mixto ───────── */
+.metodos-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+.partes-mixto {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.parte {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.parte .nombre {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.parte .referencia {
+  grid-column: 2 / -1;
+  height: 40px;
+  font-size: 14px;
+}
+
+/* ───────── Caja ───────── */
+.denominaciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+}
+.denominacion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1.5px solid var(--borde);
+  border-radius: 12px;
+  padding: 4px 4px 4px 10px;
+}
+.denominacion span {
+  font-weight: 800;
+  font-size: 14px;
+  min-width: 42px;
+}
+.denominacion .entrada {
+  height: 38px;
+  border: 0;
+  background: var(--crema-3);
+  text-align: center;
+  padding: 0 6px;
+}
+
+/* ───────── Inventario ───────── */
+.fila-insumo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  padding: 10px 12px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}
+.fila-insumo .info {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fila-insumo .info b {
+  font-size: 15px;
+}
+.fila-insumo .acciones {
+  display: flex;
+  gap: 6px;
+}
+.fila-compra {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) 40px;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+.cantidad-unidad {
+  display: flex;
+  gap: 6px;
+}
+.cantidad-unidad .entrada:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.cantidad-unidad select.entrada {
+  width: 78px;
+  flex: none;
+}
+.unidad-fija {
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  padding: 0 8px;
+  border-radius: 13px;
+  background: var(--crema-3);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--tinta-2);
+}
+.editor-receta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fila-receta {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 40px;
+  gap: 8px;
+  align-items: center;
+}
+.mini-boton.con-receta {
+  color: var(--verde-700);
+  border-color: var(--verde-300);
+  background: var(--verde-50);
+}
+.editor-opcion {
+  grid-template-columns: minmax(0, 1fr) 110px 40px 40px;
+}
+
+@media (max-width: 900px) {
+  .metodos-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .fila-compra {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fila-compra > :first-child {
+    grid-column: 1 / -1;
+  }
+  .encabezado-derecha .chip-red span {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .parte {
+    grid-template-columns: 1fr auto;
+  }
+  .parte .nombre {
+    grid-column: 1 / -1;
+  }
+  .parte .referencia {
+    grid-column: 1 / -1;
+  }
+  .fila-insumo {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .fila-insumo .acciones {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
+/* Con 7 secciones, en pantallas medianas la fecha se oculta para que todo entre */
+@media (max-width: 1360px) {
+  .marca-fecha {
+    display: none;
+  }
+}
+@media (max-width: 1180px) {
+  .nav-principal button {
+    padding: 10px 12px;
+  }
+  .encabezado {
+    gap: 12px;
+  }
+}
+.encabezado {
+  min-width: 0;
+}
+.marca-nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 900px) {
+  /* La barra de abajo queda visible sobre el menú "Más" */
+  .nav-inferior {
+    z-index: 50;
+  }
+}

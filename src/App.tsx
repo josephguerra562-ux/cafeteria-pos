@@ -10,11 +10,14 @@ const Pedidos = lazy(() => import('./pages/Pedidos').then((m) => ({ default: m.P
 const Productos = lazy(() => import('./pages/Productos').then((m) => ({ default: m.Productos })));
 const Reportes = lazy(() => import('./pages/Reportes').then((m) => ({ default: m.Reportes })));
 const Ajustes = lazy(() => import('./pages/Ajustes').then((m) => ({ default: m.Ajustes })));
+const Caja = lazy(() => import('./pages/Caja').then((m) => ({ default: m.Caja })));
+const Inventario = lazy(() => import('./pages/Inventario').then((m) => ({ default: m.Inventario })));
 
 export function App() {
   const cargado = useTienda((s) => s.cargado);
   const vista = useTienda((s) => s.vista);
   const iniciar = useTienda((s) => s.iniciar);
+  const mensajeCarga = useTienda((s) => s.mensajeCarga);
 
   useEffect(() => {
     void iniciar();
@@ -24,7 +27,7 @@ export function App() {
     return (
       <div className="arranque">
         <Logo />
-        <b>Abriendo la caja…</b>
+        <b>{mensajeCarga || 'Abriendo la caja…'}</b>
       </div>
     );
   }
@@ -39,6 +42,8 @@ export function App() {
           <Barrera key={vista}>
             <Suspense fallback={<div className="cargando-datos">Cargando…</div>}>
               {vista === 'pedidos' && <Pedidos />}
+              {vista === 'caja' && <Caja />}
+              {vista === 'inventario' && <Inventario />}
               {vista === 'productos' && <Productos />}
               {vista === 'reportes' && <Reportes />}
               {vista === 'ajustes' && <Ajustes />}

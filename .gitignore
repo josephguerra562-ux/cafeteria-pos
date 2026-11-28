@@ -3,3 +3,8 @@ dist
 *.log
 icono.ico
 tsconfig.tsbuildinfo
+# Datos del negocio (ventas, clientes): nunca se suben a GitHub
+datos/
+*.db
+*.db-wal
+*.db-shm

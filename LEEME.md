@@ -1,32 +1,52 @@
 # Cafetería POS — guía rápida
 
-Punto de venta para cafetería: vender con fotos, personalizar bebidas, cobrar, imprimir comprobantes, ver pedidos y reportes. Funciona sin internet.
+Punto de venta para cafetería: vender con fotos, personalizar bebidas, cobrar (también pago mixto), abrir y cerrar caja, inventario de insumos con recetas, reportes y varios equipos conectados por WiFi.
 
-## Abrirla en la PC
+## Abrirla (computadora de la caja)
 1. Doble clic en **"Cafetería POS"** del Escritorio.
-2. Se abre una ventana negra y luego el navegador con la app. **No cierres la ventana negra** mientras la uses.
-3. (Recomendado) En Chrome o Edge, toca el ícono de **instalar** en la barra de direcciones: queda como una app con su propio ícono y funciona aunque la ventana negra esté cerrada.
+2. Se abre una ventana negra (la **caja principal**) y luego el navegador con la app. **No cierres la ventana negra** mientras el local esté abierto: es la que comparte los datos con las tablets.
+3. La primera vez Windows pregunta si permites el acceso a la red: marca **Redes privadas** y toca **Permitir**.
 
-## Usarla en una tablet o celular
-- Con la PC encendida y la app abierta, conecta la tablet al **mismo WiFi** y escribe en su navegador la dirección que muestra la ventana negra (ejemplo `http://192.168.1.11:5181`).
-- Para instalarla en la tablet como app (y que funcione sin la PC), hay que publicarla en internet con una dirección segura (https). Pídeselo a Claude cuando quieras.
+## Conectar tablets y celulares (familiares que ayudan)
+1. Conecta la tablet o el celular **al mismo WiFi** del local.
+2. Abre **Chrome** y escribe la dirección que muestra la ventana negra (o Ajustes → "Este equipo y la red"), por ejemplo `http://192.168.1.11:5181`.
+3. Listo: descarga el menú y todo lo que se registre ahí llega al instante a la computadora (y al revés).
+- Cada equipo tiene su propia serie de comprobantes: la computadora es **001-…**, la primera tablet **002-…**, etc. Así nunca se repiten números.
+- Si se corta el WiFi, la tablet **sigue vendiendo**; lo pendiente se envía solo cuando vuelve la conexión (arriba aparece "Sin conexión · N por enviar").
+- Consejo: en el router, deja fija la dirección de la computadora (reserva de IP) para que no cambie.
+
+## Caja
+- **Abrir caja** al empezar el día con el dinero para dar cambio (la app lo pide antes del primer cobro).
+- **Retiros e ingresos** durante el día (pago a proveedor, depósito, sencillo).
+- **Cerrar caja**: cuenta billetes y monedas; la app dice si **cuadra, sobra o falta** e imprime el cierre.
+
+## Inventario
+- Cada producto tiene una **receta** (Productos → editar): por ejemplo un latte gasta 9 g de café y 220 ml de leche. Cada venta descuenta sola los insumos.
+- Las opciones también cuentan: "Grande" multiplica la receta, "Leche de avena" cambia la leche entera por avena, "Shot extra" suma café.
+- **Registrar compra** suma al inventario y actualiza el costo; **Conteo físico** corrige la diferencia; **Merma** descuenta lo que se dañó.
+- Los postres y sánduches (por unidad) no dejan vender si se acaban; el café y la leche solo avisan en la campana.
+- En Productos se ve el **costo y el margen** de cada producto, y en Reportes el costo de insumos de lo vendido.
 
 ## Primeros pasos
-1. **Ajustes** → pon el nombre, RUC, dirección y teléfono de tu negocio.
-2. **Productos** → revisa precios, sube fotos reales (botón "Subir o tomar foto") y marca lo que no hay.
-3. **Pedidos** o **Ajustes** → **Borrar ventas de ejemplo** cuando empieces a vender de verdad.
+1. **Ajustes** → datos del negocio; ponle nombre a cada equipo ("Caja", "Tablet barra").
+2. **Productos** → precios, fotos reales y recetas.
+3. **Inventario** → haz un **conteo físico** de cada insumo para empezar con las cantidades reales.
+4. **Pedidos** → **Borrar ejemplos** cuando empieces a vender de verdad.
 
-## Cómo vender
-- Toca **+** para agregar rápido, o toca la **foto** para elegir tamaño, leche, azúcar, extras y escribir observaciones.
-- En el pedido: cambia cantidades, aplica **descuento**, agrega **nota**, o **pon en espera** (mesas que pagan al final).
-- **Cobrar** → efectivo (calcula el cambio), tarjeta o transferencia → **Imprimir** comprobante.
+## Respaldos
+- La computadora de la caja guarda **un respaldo automático cada día** en la carpeta `datos\respaldos` (se conservan 30 días). Copia esa carpeta a un USB o a la nube de vez en cuando.
+- Además, en Ajustes → **Descargar respaldo** puedes bajar todo en un archivo.
 
 ## Importante
-- Los datos se guardan **en cada dispositivo**. Descarga un **respaldo** cada semana: Ajustes → Descargar respaldo.
 - El comprobante **no es factura electrónica del SRI** (dice "Documento sin validez tributaria").
+- Las tablets necesitan que la computadora de la caja esté prendida para **abrir** la app. Si se quiere que también abran sin ella, se puede activar en Chrome (pídeselo a Claude).
 - Si algo falla, toma una foto de la pantalla y envíasela a Claude.
 
 ## Para Claude (técnico)
-Preact 10 vía `preact/compat` (alias de `react` en `vite.config.ts`, tipos de @types/react) + Vite 8 + TypeScript 7 + Zustand. Datos en IndexedDB v2 (`src/lib/db.ts`, índices `fecha` y `numero`); en memoria solo 62 días de ventas (`DIAS_EN_MEMORIA`), lo antiguo con `useVentasRango` (`src/lib/ventas.ts`). Guardado agrupado en `store.ts` (`programar`/`guardarYa`). PWA con `public/sw.js` (lista de archivos inyectada al compilar; navegación desde la copia guardada; conserva la versión anterior). Ver `AUDITORIA.md`.
-- Desarrollo: `npm run dev` (puerto 5180). Versión final: `npm run build` y `npm run preview` (puerto 5181).
-- Ilustraciones de productos propias en SVG: `src/components/Ilustracion.tsx`. Menú de ejemplo: `src/data/semilla.ts`.
+- **App**: Preact 10 vía `preact/compat` (alias de `react` en `vite.config.ts`) + Vite 8 + TypeScript 7 + Zustand. IndexedDB v3 (`src/lib/db.ts`): ventas (índices fecha, numero, [punto,numero]), insumos, movimientos, turnos, espera y cola `salida`. Solo 62 días de ventas en memoria (`useVentasRango` para lo antiguo).
+- **Caja principal**: `servidor/servidor.mjs` (Node 22.5+ sin dependencias, `node:sqlite`): sirve `dist/`, API `/api/info|registrar|subir|bajar|eventos|equipos`, datos en `datos/cafeteria.db`, respaldo diario con `VACUUM INTO`. Último cambio gana por `actualizado` (reloj corregido con la hora del servidor).
+- **Sincronización**: `src/lib/sincro.ts` (cola de envío, avisos en vivo por Server-Sent Events, reintentos). Primer equipo con servidor vacío → sube todo; equipo nuevo con servidor con datos → descarga todo (conserva lo propio no-ejemplo).
+- **Inventario**: stock = suma de movimientos (`kv.stock` como resumen, se recalcula en segundo plano). Receta por producto + `factor` / `reemplaza` / `receta` por opción (`src/lib/inventario.ts`). La venta guarda `consumo` para devolverlo exacto al anular.
+- **Caja**: turnos por equipo (`src/lib/caja.ts`); pago mixto en `pago.partes`.
+- Desarrollo: `npm run dev` (5180). Versión final: `npm run build` y `npm run servidor` (5181). `npm run preview` sirve sin sincronización.
+- Ilustraciones SVG propias: `src/components/Ilustracion.tsx`. Menú, insumos y recetas de ejemplo: `src/data/semilla.ts`.

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host --port 5180",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "servidor": "node servidor/servidor.mjs"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",

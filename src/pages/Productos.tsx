@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Camera, ImageOff, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Camera, FlaskConical, ImageOff, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useTienda } from '../lib/store';
 import { dinero, leerNumero, reducirImagen, uid, cuantos } from '../lib/calculos';
-import type { Arte, Categoria, GrupoMod, Producto } from '../lib/tipos';
+import type { Arte, Categoria, GrupoMod, ItemReceta, OpcionMod, Producto } from '../lib/tipos';
+import { costoReceta } from '../lib/inventario';
 import { ImagenProducto, Ilustracion, NOMBRE_ARTE, TONO_DEFECTO } from '../components/Ilustracion';
 import { Interruptor, Modal } from '../components/comunes';
 
@@ -44,6 +45,9 @@ function ListaProductos() {
   const productos = useTienda((s) => s.productos);
   const categorias = useTienda((s) => s.categorias);
   const guardarProducto = useTienda((s) => s.guardarProducto);
+  const insumos = useTienda((s) => s.insumos);
+  const ajustes = useTienda((s) => s.ajustes);
+  const mapaInsumos = useMemo(() => new Map(insumos.map((i) => [i.id, i])), [insumos]);
   const [cat, setCat] = useState('todas');
   const [q, setQ] = useState('');
   const [editando, setEditando] = useState<Producto | 'nuevo' | null>(null);
@@ -52,7 +56,7 @@ function ListaProductos() {
 
   const lista = productos.filter((p) => {
     if (cat !== 'todas' && p.categoriaId !== cat) return false;
-    if (soloAlertas && !(!p.disponible || (p.controlStock && p.stock <= p.stockMinimo))) return false;
+    if (soloAlertas && (p.receta?.length ?? 0) > 0) return false;
     if (q && !p.nombre.toLowerCase().includes(q.toLowerCase())) return false;
     return true;
   });
@@ -73,7 +77,7 @@ function ListaProductos() {
           ))}
         </select>
         <button className={`pildora ${soloAlertas ? 'activa' : ''}`} onClick={() => setSoloAlertas((v) => !v)}>
-          Por reponer
+          Sin receta
         </button>
         <button className="boton primario" onClick={() => setEditando('nuevo')}>
           <Plus size={18} /> Nuevo producto
@@ -86,12 +90,14 @@ function ListaProductos() {
           <span>Producto</span>
           <span>Categoría</span>
           <span>Precio</span>
-          <span>Inventario</span>
+          <span>Costo · margen</span>
           <span>Venta</span>
           <span />
         </div>
         {lista.map((p) => {
-          const claseStock = !p.controlStock ? 'libre' : p.stock <= 0 ? 'cero' : p.stock <= p.stockMinimo ? 'bajo' : '';
+          const costo = costoReceta(p.receta ?? [], mapaInsumos);
+          const neto = ajustes.preciosIncluyenIva ? p.precio / (1 + ajustes.ivaPorcentaje / 100) : p.precio;
+          const margen = neto > 0 ? Math.round(((neto - costo) / neto) * 100) : 0;
           return (
             <div className="fila-gestion" key={p.id}>
               <div className="miniatura">
@@ -103,7 +109,7 @@ function ListaProductos() {
               </div>
               <span>{nombreCat.get(p.categoriaId) ?? 'Sin categoría'}</span>
               <b className="tabular">{dinero(p.precio)}</b>
-              <span className={`stock ${claseStock}`}>{!p.controlStock ? 'Sin control' : p.stock <= 0 ? 'Agotado' : `${p.stock} unid.`}</span>
+              <span className={`stock ${!p.receta?.length ? 'libre' : margen < 50 ? 'bajo' : ''}`}>{!p.receta?.length ? 'Sin receta' : `${dinero(costo)} · ${margen}%`}</span>
               <Interruptor etiqueta={`Disponible ${p.nombre}`} encendido={p.disponible} onCambio={(v) => void guardarProducto({ ...p, disponible: v })} />
               <button className="mini-boton" onClick={() => setEditando(p)} aria-label={`Editar ${p.nombre}`}>
                 <Pencil size={16} />
@@ -147,14 +153,19 @@ function FormProducto({ producto, categoriaInicial, onCerrar }: { producto: Prod
         arte: 'latte',
         modificadores: ['tamano', 'leche', 'azucar', 'extras'],
         disponible: true,
-        controlStock: false,
-        stock: 0,
-        stockMinimo: 0,
-        orden: Math.max(0, ...productos.map((x) => x.orden)) + 1,
+        receta: [],
+        orden: productos.reduce((m, x) => Math.max(m, x.orden), 0) + 1,
       },
   );
+  const insumos = useTienda((s) => s.insumos);
+  const ajustes = useTienda((s) => s.ajustes);
+  const mapaInsumos = useMemo(() => new Map(insumos.map((i) => [i.id, i])), [insumos]);
   const [precioTxt, setPrecioTxt] = useState(producto ? String(producto.precio).replace('.', ',') : '');
   const set = (c: Partial<Producto>) => setP((x) => ({ ...x, ...c }));
+  const costo = costoReceta(p.receta ?? [], mapaInsumos);
+  const precioNum = leerNumero(precioTxt);
+  const neto = ajustes.preciosIncluyenIva ? precioNum / (1 + ajustes.ivaPorcentaje / 100) : precioNum;
+  const margen = neto > 0 ? Math.round(((neto - costo) / neto) * 100) : 0;
 
   const subirFoto = async (f: File | undefined) => {
     if (!f) return;
@@ -284,6 +295,24 @@ function FormProducto({ producto, categoriaInicial, onCerrar }: { producto: Prod
             </div>
           </div>
 
+          <div>
+            <div className="campo-titulo" style={{ marginBottom: 8 }}>
+              Receta: insumos que gasta una unidad (tamaño normal)
+            </div>
+            <EditorReceta receta={p.receta ?? []} onCambio={(receta) => set({ receta })} />
+            {(p.receta?.length ?? 0) > 0 && (
+              <p className="ayuda tabular" style={{ marginBottom: 0 }}>
+                Costo aproximado <b>{dinero(costo)}</b>
+                {precioNum > 0 && (
+                  <>
+                    {' '}
+                    · margen <b style={{ color: margen < 50 ? 'var(--ambar)' : 'var(--verde-700)' }}>{margen}%</b> sobre el precio sin IVA
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+
           <div style={{ borderTop: '1px solid var(--borde)', paddingTop: 4 }}>
             <div className="fila-interruptor">
               <span>
@@ -292,29 +321,73 @@ function FormProducto({ producto, categoriaInicial, onCerrar }: { producto: Prod
               </span>
               <Interruptor etiqueta="Disponible" encendido={p.disponible} onCambio={(v) => set({ disponible: v })} />
             </div>
-            <div className="fila-interruptor">
-              <span>
-                <b>Controlar inventario</b>
-                <small>Descuenta unidades con cada venta y avisa cuando queda poco</small>
-              </span>
-              <Interruptor etiqueta="Controlar inventario" encendido={p.controlStock} onCambio={(v) => set({ controlStock: v })} />
-            </div>
-            {p.controlStock && (
-              <div className="fila-campos">
-                <label className="campo">
-                  <span>Unidades disponibles</span>
-                  <input className="entrada" inputMode="numeric" value={p.stock} onChange={(e) => set({ stock: Math.max(0, Math.floor(leerNumero(e.target.value))) })} />
-                </label>
-                <label className="campo">
-                  <span>Avisar cuando queden</span>
-                  <input className="entrada" inputMode="numeric" value={p.stockMinimo} onChange={(e) => set({ stockMinimo: Math.max(0, Math.floor(leerNumero(e.target.value))) })} />
-                </label>
-              </div>
-            )}
           </div>
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Lista de insumos con su cantidad (g, ml o unidades) */
+export function EditorReceta({ receta, onCambio, permitirNegativo }: { receta: ItemReceta[]; onCambio: (r: ItemReceta[]) => void; permitirNegativo?: boolean }) {
+  const insumos = useTienda((s) => s.insumos);
+  const mapa = useMemo(() => new Map(insumos.map((i) => [i.id, i])), [insumos]);
+  const [textos, setTextos] = useState<string[]>(() => receta.map((r) => String(r.cantidad).replace('.', ',')));
+  const cambiarFila = (i: number, c: Partial<ItemReceta>, txt?: string) => {
+    if (txt !== undefined) setTextos((t) => t.map((x, k) => (k === i ? txt : x)));
+    onCambio(receta.map((r, k) => (k === i ? { ...r, ...c } : r)));
+  };
+  return (
+    <div className="editor-receta">
+      {receta.map((r, i) => {
+        const ins = mapa.get(r.insumoId);
+        return (
+          <div key={i} className="fila-receta">
+            <select className="entrada" value={r.insumoId} onChange={(e) => cambiarFila(i, { insumoId: e.target.value })}>
+              {!ins && <option value={r.insumoId}>(insumo eliminado)</option>}
+              {insumos.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.nombre}
+                </option>
+              ))}
+            </select>
+            <div className="cantidad-unidad">
+              <input
+                className="entrada tabular"
+                inputMode="decimal"
+                value={textos[i] ?? ''}
+                onChange={(e) => {
+                  const n = leerNumero(e.target.value);
+                  cambiarFila(i, { cantidad: permitirNegativo ? n : Math.abs(n) }, e.target.value);
+                }}
+                placeholder="0"
+              />
+              <span className="unidad-fija">{ins?.unidad === 'unid' ? 'unid.' : ins?.unidad ?? ''}</span>
+            </div>
+            <button
+              className="mini-boton"
+              aria-label="Quitar insumo"
+              onClick={() => {
+                setTextos((t) => t.filter((_, k) => k !== i));
+                onCambio(receta.filter((_, k) => k !== i));
+              }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        );
+      })}
+      <button
+        className="boton chico suave"
+        disabled={!insumos.length}
+        onClick={() => {
+          setTextos((t) => [...t, '']);
+          onCambio([...receta, { insumoId: insumos[0].id, cantidad: 0 }]);
+        }}
+      >
+        <Plus size={15} /> Agregar insumo
+      </button>
+    </div>
   );
 }
 
@@ -442,6 +515,7 @@ function EditorOpciones() {
   const guardarAjustes = useTienda((s) => s.guardarAjustes);
   const avisar = useTienda((s) => s.avisar);
   const [borrador, setBorrador] = useState<GrupoMod[]>(() => clonar(grupos));
+  const [insumosDe, setInsumosDe] = useState<{ gid: string; op: OpcionMod } | null>(null);
   const [precios, setPrecios] = useState<Record<string, string>>(() => {
     const m: Record<string, string> = {};
     for (const g of grupos) for (const o of g.opciones) m[`${g.id}/${o.id}`] = o.precio ? String(o.precio).replace('.', ',') : '';
@@ -504,6 +578,9 @@ function EditorOpciones() {
                 <input className="entrada" value={o.nombre} onChange={(e) => editarGrupo(g.id, { opciones: g.opciones.map((x) => (x.id === o.id ? { ...x, nombre: e.target.value } : x)) })} />
               </div>
               <input className="entrada" inputMode="decimal" placeholder="+ $0,00" value={precios[`${g.id}/${o.id}`] ?? ''} onChange={(e) => setPrecios({ ...precios, [`${g.id}/${o.id}`]: e.target.value })} />
+              <button className={`mini-boton ${o.factor || o.receta?.length || o.reemplaza ? 'con-receta' : ''}`} title="Insumos de esta opción" aria-label={`Insumos de ${o.nombre}`} onClick={() => setInsumosDe({ gid: g.id, op: o })}>
+                <FlaskConical size={16} />
+              </button>
               <button className="mini-boton" onClick={() => editarGrupo(g.id, { opciones: g.opciones.filter((x) => x.id !== o.id) })} aria-label="Quitar opción">
                 <X size={16} />
               </button>
@@ -514,6 +591,88 @@ function EditorOpciones() {
           </button>
         </div>
       ))}
+      {insumosDe && (
+        <ModalInsumosOpcion
+          opcion={insumosDe.op}
+          onCerrar={() => setInsumosDe(null)}
+          onGuardar={(op) => {
+            const grupo = borrador.find((g) => g.id === insumosDe.gid);
+            if (grupo) editarGrupo(grupo.id, { opciones: grupo.opciones.map((x) => (x.id === op.id ? op : x)) });
+            setInsumosDe(null);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+/** Cómo una opción cambia lo que gasta el producto: tamaño, tipo de leche, extras */
+function ModalInsumosOpcion({ opcion, onCerrar, onGuardar }: { opcion: OpcionMod; onCerrar: () => void; onGuardar: (o: OpcionMod) => void }) {
+  const insumos = useTienda((s) => s.insumos);
+  const [factorTxt, setFactorTxt] = useState(opcion.factor ? String(opcion.factor).replace('.', ',') : '');
+  const [de, setDe] = useState(opcion.reemplaza?.de ?? '');
+  const [a, setA] = useState(opcion.reemplaza?.a ?? '');
+  const [receta, setReceta] = useState<ItemReceta[]>(opcion.receta ?? []);
+  return (
+    <Modal
+      titulo={`Insumos de “${opcion.nombre || 'opción'}”`}
+      onCerrar={onCerrar}
+      pie={
+        <>
+          <span className="espacio" />
+          <button className="boton" onClick={onCerrar}>
+            Cancelar
+          </button>
+          <button
+            className="boton primario"
+            onClick={() => {
+              const factor = leerNumero(factorTxt);
+              const { factor: _f, reemplaza: _r, receta: _x, ...base } = opcion;
+              onGuardar({
+                ...base,
+                ...(factor > 0 && factor !== 1 ? { factor } : {}),
+                ...(de && a && de !== a ? { reemplaza: { de, a } } : {}),
+                ...(receta.filter((r) => r.cantidad).length ? { receta: receta.filter((r) => r.cantidad) } : {}),
+              });
+            }}
+          >
+            Listo
+          </button>
+        </>
+      }
+    >
+      <p className="ayuda" style={{ marginTop: 0 }}>
+        Recuerda tocar “Guardar cambios” en la pantalla de opciones después.
+      </p>
+      <label className="campo" style={{ marginBottom: 14 }}>
+        <span>Multiplica toda la receta por (tamaños: Grande 1,33 · Extra grande 1,67)</span>
+        <input className="entrada tabular" inputMode="decimal" value={factorTxt} onChange={(e) => setFactorTxt(e.target.value)} placeholder="1" />
+      </label>
+      <div className="campo-titulo" style={{ marginBottom: 8 }}>
+        Cambia un insumo por otro (por ejemplo, leche entera → leche de avena)
+      </div>
+      <div className="fila-campos" style={{ marginBottom: 14 }}>
+        <select className="entrada" value={de} onChange={(e) => setDe(e.target.value)} aria-label="Insumo que se cambia">
+          <option value="">— Ninguno —</option>
+          {insumos.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.nombre}
+            </option>
+          ))}
+        </select>
+        <select className="entrada" value={a} onChange={(e) => setA(e.target.value)} aria-label="Insumo que se usa en su lugar">
+          <option value="">— por —</option>
+          {insumos.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.nombre}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="campo-titulo" style={{ marginBottom: 8 }}>
+        Insumos que agrega (shot extra, crema, jarabe…)
+      </div>
+      <EditorReceta receta={receta} onCambio={setReceta} />
+    </Modal>
   );
 }

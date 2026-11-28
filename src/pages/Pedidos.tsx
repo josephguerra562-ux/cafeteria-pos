@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Ban, Banknote, ChefHat, CircleCheck, ClipboardList, CreditCard, Landmark, PackageCheck, Printer, Search, Sparkles, X } from 'lucide-react';
+import { Ban, Banknote, ChefHat, CircleCheck, ClipboardList, CreditCard, Landmark, PackageCheck, Printer, Search, Shuffle, Sparkles, X } from 'lucide-react';
 import { useTienda } from '../lib/store';
 import { useVentasRango } from '../lib/ventas';
-import { ventaPorNumero } from '../lib/db';
+import { ventasPorNumero } from '../lib/db';
 import { dinero, fecha, hora, inicioDelDia, NOMBRE_METODO, NOMBRE_PREPARACION, NOMBRE_TIPO, numeroComprobante } from '../lib/calculos';
 import type { EstadoPreparacion, MetodoPago, Venta } from '../lib/tipos';
 import { Modal } from '../components/comunes';
@@ -12,7 +12,7 @@ type Rango = 'hoy' | 'ayer' | '7d' | '30d';
 type FiltroEstado = 'todos' | EstadoPreparacion | 'anulado';
 
 const DIA = 86_400_000;
-const ICONO_METODO: Record<MetodoPago, typeof Banknote> = { efectivo: Banknote, tarjeta: CreditCard, transferencia: Landmark };
+const ICONO_METODO: Record<MetodoPago | 'mixto', typeof Banknote> = { efectivo: Banknote, tarjeta: CreditCard, transferencia: Landmark, mixto: Shuffle };
 const ICONO_PREP: Record<EstadoPreparacion, typeof ChefHat> = { preparando: ChefHat, listo: CircleCheck, entregado: PackageCheck };
 const SIGUIENTE: Record<EstadoPreparacion, EstadoPreparacion> = { preparando: 'listo', listo: 'entregado', entregado: 'preparando' };
 
@@ -29,19 +29,21 @@ export function Pedidos() {
   const [desde, hasta] = rango === 'hoy' ? [hoy, Infinity] : rango === 'ayer' ? [hoy - DIA, hoy] : rango === '7d' ? [hoy - 6 * DIA, Infinity] : [hoy - 29 * DIA, Infinity];
   const { ventas: enRango } = useVentasRango(desde, hasta);
 
-  // Buscar un comprobante por número en TODO el historial (aunque sea antiguo)
-  const numeroBuscado = /^\d{1,9}$/.test(busqueda.trim()) ? parseInt(busqueda.trim(), 10) : null;
-  const [encontrada, setEncontrada] = useState<Venta | null>(null);
+  // Buscar un comprobante por número en TODO el historial (aunque sea antiguo): "45" o "002-45"
+  const coincide = busqueda.trim().match(/^(?:(\d{1,3})-)?0*(\d{1,9})$/);
+  const numeroBuscado = coincide ? parseInt(coincide[2], 10) : null;
+  const puntoBuscado = coincide?.[1] ? coincide[1].padStart(3, '0') : null;
+  const [encontradas, setEncontradas] = useState<Venta[]>([]);
   useEffect(() => {
-    if (numeroBuscado === null) return setEncontrada(null);
+    if (numeroBuscado === null) return setEncontradas([]);
     let vigente = true;
-    ventaPorNumero(numeroBuscado)
-      .then((v) => vigente && setEncontrada(v ?? null))
-      .catch(() => vigente && setEncontrada(null));
+    ventasPorNumero(numeroBuscado)
+      .then((v) => vigente && setEncontradas(v.filter((x) => !puntoBuscado || x.punto === puntoBuscado)))
+      .catch(() => vigente && setEncontradas([]));
     return () => {
       vigente = false;
     };
-  }, [numeroBuscado, version]);
+  }, [numeroBuscado, puntoBuscado, version]);
 
   const conteo = useMemo(() => {
     const c: Record<FiltroEstado, number> = { todos: enRango.length, preparando: 0, listo: 0, entregado: 0, anulado: 0 };
@@ -51,21 +53,22 @@ export function Pedidos() {
 
   const lista = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    const base = encontrada && !enRango.some((v) => v.id === encontrada.id) ? [...enRango, encontrada] : enRango;
+    const ids = new Set(enRango.map((v) => v.id));
+    const base = encontradas.length ? [...enRango, ...encontradas.filter((v) => !ids.has(v.id))] : enRango;
     return base
       .filter((v) => {
         if (estado === 'anulado' && v.estado !== 'anulado') return false;
         if (estado !== 'todos' && estado !== 'anulado' && (v.estado === 'anulado' || v.preparacion !== estado)) return false;
         if (!q) return true;
-        if (numeroBuscado !== null && v.numero === numeroBuscado) return true;
-        return numeroComprobante(v.numero).includes(q) || v.cliente.toLowerCase().includes(q) || v.mesa.toLowerCase().includes(q) || v.lineas.some((l) => l.nombre.toLowerCase().includes(q));
+        if (numeroBuscado !== null && v.numero === numeroBuscado && (!puntoBuscado || v.punto === puntoBuscado)) return true;
+        return numeroComprobante(v.numero, v.punto).includes(q) || v.cliente.toLowerCase().includes(q) || v.mesa.toLowerCase().includes(q) || v.lineas.some((l) => l.nombre.toLowerCase().includes(q));
       })
       .sort((a, b) => b.fecha - a.fecha);
-  }, [enRango, estado, busqueda, encontrada, numeroBuscado]);
+  }, [enRango, estado, busqueda, encontradas, numeroBuscado]);
 
   const cobradas = lista.filter((v) => v.estado === 'pagado');
   const total = cobradas.reduce((s, v) => s + v.totales.total, 0);
-  const ventaDetalle = lista.find((v) => v.id === detalle) ?? (encontrada?.id === detalle ? encontrada : null);
+  const ventaDetalle = lista.find((v) => v.id === detalle) ?? encontradas.find((v) => v.id === detalle) ?? null;
 
   return (
     <div className="pagina">
@@ -131,7 +134,7 @@ export function Pedidos() {
               <div key={v.id} className={`tarjeta-pedido ${v.estado === 'anulado' ? 'anulado' : ''}`} onClick={() => setDetalle(v.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setDetalle(v.id)}>
                 <div className="arriba">
                   <div>
-                    <div className="numero tabular">#{numeroComprobante(v.numero)}</div>
+                    <div className="numero tabular">#{numeroComprobante(v.numero, v.punto)}</div>
                     <div className="cuando">
                       {v.fecha >= hoy ? hora(v.fecha) : `${fecha(v.fecha)} · ${hora(v.fecha)}`} · {NOMBRE_TIPO[v.tipo]}
                       {v.mesa ? ` · ${v.mesa}` : ''}
@@ -221,7 +224,7 @@ function DetalleVenta({ venta, onCerrar }: { venta: Venta; onCerrar: () => void 
 
   return (
     <Modal
-      titulo={`Pedido #${numeroComprobante(venta.numero)}`}
+      titulo={`Pedido #${numeroComprobante(venta.numero, venta.punto)}`}
       onCerrar={onCerrar}
       pie={
         anulando ? (
