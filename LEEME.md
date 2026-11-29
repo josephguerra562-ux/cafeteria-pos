@@ -6,7 +6,8 @@ Punto de venta para cafetería: vender con fotos, personalizar bebidas, cobrar (
 1. Copia el archivo **CafeteriaPOS-para-el-local.zip** a esa computadora (USB o Drive).
 2. Descomprímelo en `C:\` para que quede `C:\CafeteriaPOS`, y abre **iniciar** (la primera vez crea el ícono del Escritorio).
 3. Para recibir mejoras: cierra la ventana negra y abre **actualizar** (baja la versión nueva desde GitHub; la carpeta `datos` no se toca).
-- El paquete se arma con `herramientas\armar-paquete.ps1` (incluye Node, la app compilada y el servidor). Requiere Windows 10/11 de 64 bits.
+- Funciona en **Windows 7, 8, 8.1, 10 y 11** (32 o 64 bits): trae dos motores y `herramientas\motor.bat` elige solo. En Windows 7/8 usar **Chrome 109** o **Firefox 115 ESR** (Internet Explorer no sirve).
+- El paquete se arma con `herramientas\armar-paquete.ps1` (motor nuevo de esta PC + motor antiguo de `motores\antiguo`, app compilada y servidor).
 
 ## Abrirla (computadora de la caja)
 1. Doble clic en **"Cafetería POS"** del Escritorio.
@@ -16,7 +17,9 @@ Punto de venta para cafetería: vender con fotos, personalizar bebidas, cobrar (
 ## Conectar tablets y celulares (familiares que ayudan)
 1. Conecta la tablet o el celular **al mismo WiFi** del local.
 2. Abre **Chrome** y escribe la dirección que muestra la ventana negra (o Ajustes → "Este equipo y la red"), por ejemplo `http://192.168.1.11:5181`.
-3. Listo: descarga el menú y todo lo que se registre ahí llega al instante a la computadora (y al revés).
+3. La primera vez pide el **código de 6 números** que muestra la ventana negra (o Ajustes en la computadora de la caja). Así ningún equipo extraño del WiFi puede entrar.
+4. Listo: descarga el menú y todo lo que se registre ahí llega al instante a la computadora (y al revés).
+- Para quitarle el acceso a un equipo: en la computadora de la caja, Ajustes → **Quitar acceso**. Si los clientes usan WiFi, mejor que sea una red de invitados aparte.
 - Cada equipo tiene su propia serie de comprobantes: la computadora es **001-…**, la primera tablet **002-…**, etc. Así nunca se repiten números.
 - Si se corta el WiFi, la tablet **sigue vendiendo**; lo pendiente se envía solo cuando vuelve la conexión (arriba aparece "Sin conexión · N por enviar").
 - Consejo: en el router, deja fija la dirección de la computadora (reserva de IP) para que no cambie.
@@ -50,7 +53,9 @@ Punto de venta para cafetería: vender con fotos, personalizar bebidas, cobrar (
 
 ## Para Claude (técnico)
 - **App**: Preact 10 vía `preact/compat` (alias de `react` en `vite.config.ts`) + Vite 8 + TypeScript 7 + Zustand. IndexedDB v3 (`src/lib/db.ts`): ventas (índices fecha, numero, [punto,numero]), insumos, movimientos, turnos, espera y cola `salida`. Solo 62 días de ventas en memoria (`useVentasRango` para lo antiguo).
-- **Caja principal**: `servidor/servidor.mjs` (Node 22.5+ sin dependencias, `node:sqlite`): sirve `dist/`, API `/api/info|registrar|subir|bajar|eventos|equipos`, datos en `datos/cafeteria.db`, respaldo diario con `VACUUM INTO`. Último cambio gana por `actualizado` (reloj corregido con la hora del servidor).
+- **Caja principal**: `servidor/servidor.cjs` (CommonJS sin dependencias ni sintaxis moderna: corre en Node 12 y Node 24). Sirve `dist/` y la API `/api/info|registrar|subir|bajar|eventos|equipos|codigo|equipos/quitar`. Datos en `datos/registros.log` (una línea JSON por cambio, se compacta solo) + `datos/meta.json` (seq, equipos, código de enlace, llaves). Respaldo `datos/respaldos/cafeteria-AAAA-MM-DD.json` (5 min tras cambios, cada hora y al cerrar); para restaurar: copiarlo como `datos/restaurar.json` y abrir la caja. Si existe `datos/cafeteria.db` (versión SQLite anterior) se convierte sola con el motor nuevo. Último cambio gana por `actualizado`.
+- **Seguridad en el WiFi**: equipos que no son la propia PC necesitan llave (código de 6 números, máx. 10 intentos fallidos cada 10 min); todas las llamadas llevan `X-Cafeteria: 1` (bloquea páginas web extrañas) y se valida el `Host` (contra DNS rebinding).
+- **Motores**: `node\` (Node 24, Win10/11 x64) y `node-antiguo\` (Node 12.22.12 x86, Win7/8/8.1 y 32 bits; descargado de nodejs.org con su SHA-256 verificado, guardado en `motores\antiguo`, fuera de git). `actualizar.bat` usa `herramientas\actualizar.cjs` (descarga y descomprime en Node, sin PowerShell 5).
 - **Sincronización**: `src/lib/sincro.ts` (cola de envío, avisos en vivo por Server-Sent Events, reintentos). Primer equipo con servidor vacío → sube todo; equipo nuevo con servidor con datos → descarga todo (conserva lo propio no-ejemplo).
 - **Inventario**: stock = suma de movimientos (`kv.stock` como resumen, se recalcula en segundo plano). Receta por producto + `factor` / `reemplaza` / `receta` por opción (`src/lib/inventario.ts`). La venta guarda `consumo` para devolverlo exacto al anular.
 - **Caja**: turnos por equipo (`src/lib/caja.ts`); pago mixto en `pago.partes`.

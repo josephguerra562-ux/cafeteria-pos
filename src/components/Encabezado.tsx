@@ -35,9 +35,24 @@ export function IndicadorRed({ compacto }: { compacto?: boolean }) {
   const irA = useTienda((s) => s.irA);
   if (red.estado === 'solo') return null;
   const conectado = red.estado === 'conectado';
-  const texto = conectado ? (red.pendientes ? `Enviando ${red.pendientes}…` : 'Conectado') : red.estado === 'buscando' ? 'Conectando…' : red.pendientes ? `Sin conexión · ${red.pendientes} por enviar` : 'Sin conexión';
+  const pideCodigo = red.estado === 'pide-codigo';
+  const texto = pideCodigo
+    ? 'Falta el código'
+    : conectado
+      ? red.pendientes
+        ? `Enviando ${red.pendientes}…`
+        : 'Conectado'
+      : red.estado === 'buscando'
+        ? 'Conectando…'
+        : red.pendientes
+          ? `Sin conexión · ${red.pendientes} por enviar`
+          : 'Sin conexión';
   return (
-    <button className={`chip-red ${conectado ? 'ok' : red.estado === 'buscando' ? '' : 'mal'}`} onClick={() => irA('ajustes')} title="Conexión con la caja principal">
+    <button
+      className={`chip-red ${conectado ? 'ok' : red.estado === 'buscando' ? '' : 'mal'}`}
+      onClick={() => (pideCodigo ? useTienda.setState({ verEnlace: true }) : irA('ajustes'))}
+      title={pideCodigo ? 'Conectar este equipo con el código de la caja' : 'Conexión con la caja principal'}
+    >
       {conectado ? <Wifi size={16} /> : <WifiOff size={16} />}
       {!compacto && <span>{texto}</span>}
     </button>

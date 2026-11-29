@@ -101,6 +101,8 @@ interface Estado {
   ultimoRespaldo: number | null;
   hayActualizacion: boolean;
   red: Red;
+  /** mostrar la ventana para escribir el código de enlace */
+  verEnlace: boolean;
   enEspera: Pedido[];
   pedido: Pedido;
   vista: Vista;
@@ -340,6 +342,8 @@ export const useTienda = create<Estado>()((set, get) => {
       infoServidor = await sincro.buscarServidor(2000);
       if (infoServidor && infoServidor.registros > 0) {
         set({ mensajeCarga: 'Descargando el menú y las ventas…' });
+        // Si este equipo todavía no está enlazado, se pedirá el código y se descargará después
+        await db.kvGuardar('inventarioListo', true);
         await sincro.iniciarSincro(infoServidor);
         ajustes = (await db.kvLeer<Ajustes>('ajustes')) ?? ajustesIniciales();
       } else {
@@ -461,6 +465,7 @@ export const useTienda = create<Estado>()((set, get) => {
     ultimoRespaldo: null,
     hayActualizacion: false,
     red: { estado: 'buscando', pendientes: 0, ultimaSincro: null, direcciones: [] },
+    verEnlace: true,
     enEspera: [],
     pedido: pedidoVacio(),
     vista: vistaDesdeHash(),
@@ -852,19 +857,21 @@ export const useTienda = create<Estado>()((set, get) => {
     /** Equipo nuevo en una caja principal con datos: se descarga todo; lo propio (no de ejemplo) se conserva */
     adoptarServidor: async () => {
       guardarPendientes();
-      const [ventas, movimientos, turnos, espera, dispositivo, pedido] = await Promise.all([
+      const [ventas, movimientos, turnos, espera, dispositivo, pedido, llave] = await Promise.all([
         db.leerTodo<Venta>('ventas'),
         db.leerTodo<Movimiento>('movimientos'),
         db.leerTodo<TurnoCaja>('turnos'),
         db.leerTodo<Pedido>('espera'),
         db.kvLeer<Dispositivo>('dispositivo'),
         db.kvLeer<Pedido>('pedido'),
+        db.kvLeer<string>('llave'),
       ]);
       const propias = ventas.filter((v) => !v.demo);
       const movsPropios = movimientos.filter((m) => !m.demo);
       await db.vaciarTodo();
       if (dispositivo) await db.kvGuardar('dispositivo', dispositivo);
       if (pedido) await db.kvGuardar('pedido', pedido);
+      if (llave) await db.kvGuardar('llave', llave);
       await db.kvGuardar('inventarioListo', true);
       set({ productos: [], categorias: [], insumos: [], ventas: [], turnos: [], enEspera: [], stock: {} });
       await sincro.bajar();
@@ -908,10 +915,12 @@ export const useTienda = create<Estado>()((set, get) => {
     restablecerTodo: async () => {
       pendientes.clear();
       const dispositivo = get().dispositivo;
+      const llave = await db.kvLeer<string>('llave');
       sincro.desactivar();
       await db.vaciarTodo();
-      // Se conserva la identidad del equipo (su punto de emisión) para no repetir números
+      // Se conserva la identidad del equipo (su punto de emisión y su enlace) para no repetir números
       await db.kvGuardar('dispositivo', { ...dispositivo, siguienteNumero: 1 });
+      if (llave) await db.kvGuardar('llave', llave);
       await recargar();
     },
 
@@ -941,8 +950,10 @@ export const useTienda = create<Estado>()((set, get) => {
       pendientes.clear();
       const servidorId = await db.kvLeer<string>('servidorId');
       const seq = await db.kvLeer<number>('seqServidor');
+      const llave = await db.kvLeer<string>('llave');
       await db.vaciarTodo();
       await db.kvGuardar('dispositivo', dispositivo);
+      if (llave) await db.kvGuardar('llave', llave);
       if (servidorId) await db.kvGuardar('servidorId', servidorId);
       if (seq) await db.kvGuardar('seqServidor', seq);
       await db.kvGuardar('ajustes', d.ajustes);

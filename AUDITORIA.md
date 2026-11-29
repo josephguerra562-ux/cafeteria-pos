@@ -86,3 +86,25 @@ Sin errores en la consola.
 6. **Varias tablets con los mismos datos**: necesita un servidor, porque hoy cada equipo guarda lo suyo.
 7. **Factura electrónica del SRI**.
 8. **Impresión directa en impresora térmica Bluetooth** desde Android (por ejemplo, con la app RawBT).
+
+---
+
+# Auditoría 2 — Windows antiguos y red del local (29/11/2026)
+
+## Qué impedía usarla en Windows 7/8 (corregido)
+1. El motor incluido (Node 24) solo funciona en Windows 10/11 de 64 bits → ahora el paquete trae también el **motor antiguo** (Node 12.22.12, 32 bits, oficial de nodejs.org con huella SHA-256 verificada) y `herramientas\motor.bat` elige solo según el Windows (probado con las versiones 6.1, 6.2, 6.3 y 10.0).
+2. El servidor usaba una base de datos (`node:sqlite`) y sintaxis que solo traen los motores nuevos → reescrito en `servidor.cjs` sin dependencias ni sintaxis moderna, con los datos en archivos de texto que se escriben solo agregando al final. **Probado con Node 12**: ventas, enlace de equipos, reinicio sin pérdida de datos.
+3. Los lanzadores usaban PowerShell 3/5 (`Invoke-WebRequest`, `Expand-Archive`, `$PSScriptRoot`), que Windows 7 no trae → `iniciar.bat` ya no los usa (la caja abre el navegador sola) y el actualizador está hecho en Node (descarga + ZIP). **Probado con Node 12** contra GitHub por internet seguro.
+4. La app en el navegador ya era compatible (Chrome 88+): no usa funciones nuevas. En Windows 7/8 hace falta **Chrome 109 o Firefox 115 ESR**; Internet Explorer no sirve.
+
+## Seguridad en el WiFi del local (corregido)
+- **Antes**: cualquiera conectado al mismo WiFi (por ejemplo, un cliente) podía abrir la dirección de la caja y ver o cambiar ventas, precios e inventario.
+- **Ahora**: cada tablet o celular se enlaza una vez con un **código de 6 números** que solo se ve en la computadora de la caja. Sin código, la caja responde "no autorizado" (probado). Máximo 10 intentos fallidos cada 10 minutos. Desde Ajustes se le puede **quitar el acceso** a un equipo: deja de sincronizar en ~3 segundos (probado).
+- Las llamadas de la app llevan una marca propia y la caja valida el nombre de host: una página web cualquiera abierta en un equipo del local no puede usar la caja a escondidas.
+- Recomendación: si los clientes usan WiFi, que sea una **red de invitados** separada.
+
+## Otros detalles corregidos
+- Al quitar el acceso, la tablet seguía mostrando "Conectado" hasta el siguiente cambio → ahora la caja corta su conexión en vivo al instante.
+- El primer respaldo del día podía quedar vacío por una hora → ahora también se respalda 5 minutos después de cada cambio.
+- El actualizador no puede reemplazar su propio archivo `.bat` a mitad de ejecución (todo va en una sola línea).
+- Si el equipo pierde su memoria del navegador, se registra como equipo nuevo con otra serie: nunca reutiliza una serie para no repetir números.

@@ -3,6 +3,7 @@ import { useTienda } from './lib/store';
 import { Encabezado, NavInferior } from './components/Encabezado';
 import { Avisos, AvisoVersion, DialogoConfirmar, Logo } from './components/comunes';
 import { ZonaImpresion } from './components/Recibo';
+import { ModalEnlace } from './components/ModalEnlace';
 import { Vender } from './pages/Vender';
 
 // Las pantallas de gestión se cargan recién cuando se abren: la de ventas arranca más rápido
@@ -62,6 +63,7 @@ export function App() {
       <Avisos />
       <AvisoVersion />
       <DialogoConfirmar />
+      <ModalEnlace />
       <ZonaImpresion />
     </div>
   );

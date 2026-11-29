@@ -9,3 +9,5 @@ datos/
 *.db-shm
 paquete/
 *.zip
+motores/
+motores-descarga/

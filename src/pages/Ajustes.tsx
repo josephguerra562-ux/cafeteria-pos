@@ -3,7 +3,7 @@ import { Database, Download, MonitorSmartphone, Network, Percent, Plus, Printer,
 import { useTienda } from '../lib/store';
 import { calcularTotales, descargarArchivo, fecha, leerNumero, numeroComprobante } from '../lib/calculos';
 import { contar, espacioUsado, mayorNumero } from '../lib/db';
-import { listarEquipos } from '../lib/sincro';
+import { codigoDeEnlace, listarEquipos, quitarAcceso, type EquipoRed } from '../lib/sincro';
 import type { Venta } from '../lib/tipos';
 import { Interruptor } from '../components/comunes';
 
@@ -391,11 +391,16 @@ function TarjetaRed() {
   const guardarDispositivo = useTienda((s) => s.guardarDispositivo);
   const red = useTienda((s) => s.red);
   const [nombre, setNombre] = useState(dispositivo.nombre);
-  const [equipos, setEquipos] = useState<{ equipos: { id: string; nombre: string; punto: string; visto: number; direccion: string }[]; conectados: number } | null>(null);
+  const [equipos, setEquipos] = useState<{ equipos: EquipoRed[]; conectados: number } | null>(null);
+  // El código de enlace solo se ve en la computadora de la caja
+  const [codigo, setCodigo] = useState<string | null>(null);
+  const confirmar = useTienda((s) => s.confirmar);
+  const avisar = useTienda((s) => s.avisar);
   useEffect(() => {
     if (red.estado !== 'conectado') return;
     let vigente = true;
     const leer = () => void listarEquipos().then((e) => vigente && setEquipos(e));
+    void codigoDeEnlace().then((c) => vigente && setCodigo(c));
     leer();
     const t = setInterval(leer, 15000);
     return () => {
@@ -409,6 +414,7 @@ function TarjetaRed() {
     buscando: 'Conectando con la caja principal…',
     conectado: 'Conectado a la caja principal',
     'sin-conexion': 'Sin conexión con la caja principal',
+    'pide-codigo': 'Falta conectar este equipo',
   };
 
   return (
@@ -423,10 +429,35 @@ function TarjetaRed() {
           <small>
             {red.estado === 'solo' && 'Para compartir datos con tablets y celulares, abre la app con el ícono “Cafetería POS” de la computadora de la caja.'}
             {red.estado === 'conectado' && (red.pendientes ? `Enviando ${red.pendientes} cambios…` : 'Todo enviado. Los cambios de los otros equipos llegan al instante.')}
+            {red.estado === 'pide-codigo' && 'Escribe el código de 6 números que muestra la computadora de la caja para compartir las ventas.'}
             {red.estado === 'sin-conexion' && `Puedes seguir vendiendo: ${red.pendientes ? `${red.pendientes} cambios esperan` : 'los cambios esperan'} y se envían solos cuando vuelva la conexión. Revisa que la computadora de la caja esté prendida y en el mismo WiFi.`}
           </small>
         </span>
       </div>
+      {red.estado === 'pide-codigo' && (
+        <button className="boton primario" style={{ marginTop: 10 }} onClick={() => useTienda.setState({ verEnlace: true })}>
+          Escribir el código
+        </button>
+      )}
+      {codigo && (
+        <div className="codigo-caja">
+          <span>
+            <small>Código para conectar una tablet o celular</small>
+            <b className="tabular">{codigo}</b>
+          </span>
+          <button
+            className="boton chico"
+            onClick={async () => {
+              if (await confirmar({ titulo: '¿Cambiar el código?', texto: 'Los equipos ya conectados siguen funcionando. Solo los nuevos usarán el código nuevo.', boton: 'Cambiar código' })) {
+                const c = await codigoDeEnlace(true);
+                if (c) setCodigo(c);
+              }
+            }}
+          >
+            Cambiar
+          </button>
+        </div>
+      )}
       <div className="fila-campos" style={{ marginTop: 12 }}>
         <label className="campo">
           <span>Nombre de este equipo</span>
@@ -460,8 +491,26 @@ function TarjetaRed() {
                 <span>
                   {e.nombre}
                   {e.id === dispositivo.id && <small style={{ color: 'var(--verde-600)', fontWeight: 700 }}> · este equipo</small>}
-                  <div className="ayuda">Visto por última vez: {fecha(e.visto)}</div>
+                  <div className="ayuda">
+                    Visto por última vez: {fecha(e.visto)}
+                    {e.conAcceso === false && ' · sin acceso'}
+                  </div>
                 </span>
+                {codigo && e.punto !== '001' && e.conAcceso && (
+                  <button
+                    className="boton chico peligro"
+                    onClick={async () => {
+                      if (await confirmar({ titulo: `¿Quitar el acceso a ${e.nombre}?`, texto: 'Ese equipo deja de recibir y enviar datos. Para volver a conectarlo hará falta el código.', boton: 'Quitar acceso', peligro: true })) {
+                        if (await quitarAcceso(e.id)) {
+                          avisar('Acceso quitado', 'info');
+                          void listarEquipos().then(setEquipos);
+                        }
+                      }
+                    }}
+                  >
+                    Quitar acceso
+                  </button>
+                )}
               </div>
             ))}
           </div>
