@@ -108,6 +108,9 @@ function BandaEmergencia() {
           <span>
             <b>Versión por internet.</b> Sirve para probar la app o como <b>caja de emergencia</b> si la computadora del local no prende. Lo que registres aquí no llega solo a la caja.
           </span>
+          <a className="boton chico" href="./instalar.html">
+            Instalar en la computadora del local
+          </a>
           <button className="boton chico" onClick={() => setModal('activar')}>
             Usar como caja de emergencia
           </button>

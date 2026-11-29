@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f3eedd" />
+    <title>Cafetería POS</title>
+    <script>
+      /* Enlace mal escrito (mayúsculas, barra al final, un punto o paréntesis pegado…):
+         se lleva a la página correcta en vez de dejar un "no existe" */
+      (function () {
+        var base = '/cafeteria-pos/';
+        var p = location.pathname;
+        try { p = decodeURIComponent(p); } catch (e) {}
+        p = p.toLowerCase();
+        var destino = '';
+        if (/instal|gu[ií]a|ayuda|como|c[oó]mo/.test(p)) destino = base + 'instalar.html' + location.hash;
+        else if (/\.zip|paquete|para-el-local|descarg/.test(p)) destino = base + 'CafeteriaPOS-para-el-local.zip';
+        else if (/emergencia|app|caja/.test(p)) destino = base;
+        if (destino) location.replace(destino);
+      })();
+    </script>
+    <style>
+      html { background: #f3eedd; }
+      body { margin: 0 auto; max-width: 640px; padding: 40px 20px; font-family: 'Segoe UI', system-ui, Arial, sans-serif; color: #22302a; text-align: center; line-height: 1.5; }
+      h1 { color: #1b5236; font-size: 26px; margin: 0 0 8px; }
+      p { margin: 6px 0 20px; color: #56645c; }
+      a.boton { display: block; margin: 12px 0; padding: 16px 18px; border-radius: 14px; font-size: 18px; font-weight: bold; text-decoration: none; }
+      .principal { background: #1b5236; color: #fff; }
+      .secundario { background: #fffdf6; color: #1b5236; border: 1px solid #e2dac2; }
+      small { display: block; font-weight: normal; font-size: 14px; opacity: 0.85; margin-top: 2px; }
+    </style>
+  </head>
+  <body>
+    <h1>Esa dirección no existe, pero estás en el lugar correcto</h1>
+    <p>Elige qué necesitas:</p>
+    <a class="boton principal" href="/cafeteria-pos/instalar.html">Instalar en la computadora del local<small>Guía paso a paso y descarga del paquete</small></a>
+    <a class="boton secundario" href="/cafeteria-pos/">Abrir la app por internet<small>Para probarla o usarla como caja de emergencia</small></a>
+  </body>
+</html>

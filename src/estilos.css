@@ -2907,6 +2907,7 @@ select.entrada {
 }
 .banda-demo .boton {
   flex: none;
+  text-decoration: none;
 }
 .banda-demo.emergencia {
   background: var(--rojo-suave);
