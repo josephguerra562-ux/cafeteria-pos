@@ -1,0 +1,27 @@
+﻿CAFETERÍA POS - PARA LA COMPUTADORA DEL LOCAL
+==============================================
+
+INSTALAR (una sola vez)
+1. Copia esta carpeta "CafeteriaPOS" a C:\ (que quede C:\CafeteriaPOS).
+   Mejor no dejarla en Descargas ni en el Escritorio.
+2. Entra a la carpeta y haz doble clic en "iniciar".
+   - Si Windows muestra "Windows protegió su PC": toca "Más información" y luego "Ejecutar de todas formas".
+   - Si pregunta por el acceso a la red: marca "Redes privadas" y toca "Permitir".
+3. Se abre una ventana negra (la caja principal) y luego el navegador con la app.
+   También aparece el ícono "Cafetería POS" en el Escritorio para las próximas veces.
+
+USO DIARIO
+- Abre "Cafetería POS" del Escritorio y NO cierres la ventana negra mientras el local esté abierto.
+- Tablets y celulares: en el mismo WiFi, abre en Chrome la dirección que muestra la ventana negra
+  (por ejemplo http://192.168.1.20:5181).
+
+ACTUALIZAR (cuando Claude haga mejoras)
+- Cierra la ventana negra y haz doble clic en "actualizar". Descarga la versión nueva de internet.
+- Tus ventas, menú e inventario (carpeta "datos") no se tocan.
+
+RESPALDOS
+- Cada día se guarda una copia automática en la carpeta "datos\respaldos" (últimos 30 días).
+- De vez en cuando copia la carpeta "datos" a un USB o a la nube.
+
+REQUISITOS
+- Windows 10 u 11 de 64 bits.

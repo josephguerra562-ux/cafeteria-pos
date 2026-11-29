@@ -28,6 +28,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Archivo que descarga "actualizar.bat" en la computadora del local (sin la carpeta datos)
+      - name: Preparar la actualizacion para la caja del local
+        run: |
+          mkdir -p /tmp/act/herramientas
+          cp -r dist servidor iniciar.bat actualizar.bat /tmp/act/
+          cp herramientas/actualizar.ps1 herramientas/acceso-directo.ps1 /tmp/act/herramientas/
+          cp herramientas/LEEME-PRIMERO.txt /tmp/act/
+          (cd /tmp/act && zip -qr "$GITHUB_WORKSPACE/dist/actualizacion.zip" .)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

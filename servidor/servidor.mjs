@@ -129,22 +129,31 @@ setInterval(() => {
   for (const res of oyentes) res.write(': sigo aqui\n\n');
 }, 25_000);
 
-/* ───────── Respaldos automáticos (uno por día, se guardan 30) ───────── */
+/* ───────── Respaldos automáticos ─────────
+   Una copia por día (con lo último de ese día), se renueva cada hora si hubo cambios
+   y al cerrar la ventana. Se guardan los últimos 30 días. */
+let seqRespaldado = -1;
+function fechaLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 function respaldar() {
+  if (seq === seqRespaldado) return;
   try {
-    const hoy = new Date().toISOString().slice(0, 10);
-    const destino = path.join(RESPALDOS, `cafeteria-${hoy}.db`);
-    if (!fs.existsSync(destino)) {
-      db.exec(`VACUUM INTO '${destino.replace(/'/g, "''")}'`);
-      const viejos = fs.readdirSync(RESPALDOS).filter((f) => f.endsWith('.db')).sort();
-      for (const f of viejos.slice(0, Math.max(0, viejos.length - 30))) fs.unlinkSync(path.join(RESPALDOS, f));
-    }
+    const destino = path.join(RESPALDOS, `cafeteria-${fechaLocal()}.db`);
+    const temporal = destino + '.tmp';
+    if (fs.existsSync(temporal)) fs.unlinkSync(temporal);
+    db.exec(`VACUUM INTO '${temporal.replace(/'/g, "''")}'`);
+    fs.renameSync(temporal, destino);
+    seqRespaldado = seq;
+    const viejos = fs.readdirSync(RESPALDOS).filter((f) => /^cafeteria-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
+    for (const f of viejos.slice(0, Math.max(0, viejos.length - 30))) fs.unlinkSync(path.join(RESPALDOS, f));
   } catch (e) {
     console.error('No se pudo hacer el respaldo automático:', e.message);
   }
 }
 respaldar();
-setInterval(respaldar, 3 * 60 * 60 * 1000);
+setInterval(respaldar, 60 * 60 * 1000);
 
 /* ───────── Utilidades HTTP ───────── */
 function direccionesLAN() {
@@ -286,6 +295,7 @@ servidor.listen(PUERTO, '0.0.0.0', () => {
 });
 
 function cerrar() {
+  respaldar();
   try {
     db.close();
   } catch {}
@@ -293,3 +303,5 @@ function cerrar() {
 }
 process.on('SIGINT', cerrar);
 process.on('SIGTERM', cerrar);
+// En Windows, cerrar la ventana negra avisa con SIGHUP: se alcanza a guardar el respaldo
+process.on('SIGHUP', cerrar);

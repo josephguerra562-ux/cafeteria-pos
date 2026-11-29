@@ -2,6 +2,12 @@
 
 Punto de venta para cafetería: vender con fotos, personalizar bebidas, cobrar (también pago mixto), abrir y cerrar caja, inventario de insumos con recetas, reportes y varios equipos conectados por WiFi.
 
+## Instalar en la computadora del local (sin instalar nada más)
+1. Copia el archivo **CafeteriaPOS-para-el-local.zip** a esa computadora (USB o Drive).
+2. Descomprímelo en `C:\` para que quede `C:\CafeteriaPOS`, y abre **iniciar** (la primera vez crea el ícono del Escritorio).
+3. Para recibir mejoras: cierra la ventana negra y abre **actualizar** (baja la versión nueva desde GitHub; la carpeta `datos` no se toca).
+- El paquete se arma con `herramientas\armar-paquete.ps1` (incluye Node, la app compilada y el servidor). Requiere Windows 10/11 de 64 bits.
+
 ## Abrirla (computadora de la caja)
 1. Doble clic en **"Cafetería POS"** del Escritorio.
 2. Se abre una ventana negra (la **caja principal**) y luego el navegador con la app. **No cierres la ventana negra** mientras el local esté abierto: es la que comparte los datos con las tablets.
