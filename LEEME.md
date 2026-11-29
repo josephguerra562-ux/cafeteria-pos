@@ -24,7 +24,13 @@ Punto de venta para cafetería: vender con fotos, personalizar bebidas, cobrar (
 - Para quitarle el acceso a un equipo: en la computadora de la caja, Ajustes → **Quitar acceso**. Si los clientes usan WiFi, mejor que sea una red de invitados aparte.
 - Cada equipo tiene su propia serie de comprobantes: la computadora es **001-…**, la primera tablet **002-…**, etc. Así nunca se repiten números.
 - Si se corta el WiFi, la tablet **sigue vendiendo**; lo pendiente se envía solo cuando vuelve la conexión (arriba aparece "Sin conexión · N por enviar").
-- Consejo: en el router, deja fija la dirección de la computadora (reserva de IP) para que no cambie.
+- **Que la tablet abra aunque la computadora esté apagada** (recomendado): en la tablet, Ajustes → "Instalar en tablet, celular o PC" y seguir los pasos (un ajuste de Chrome, una vez). Así guarda su propia copia de la app.
+- **Dirección fija**: en el router, reserva la dirección de la computadora (su MAC sale en la ventana negra y en Ajustes). Si cambia, la ventana negra y Ajustes avisan.
+
+## Si la computadora no prende
+- Las tablets con su copia propia siguen vendiendo y envían todo cuando la computadora vuelve.
+- En cualquier otro celular o tablet: abrir https://josephguerra562-ux.github.io/cafeteria-pos/ → **Usar como caja de emergencia** (serie 901, con el respaldo del menú).
+- Cuando la computadora vuelve: en el equipo de emergencia **Pasar ventas a la caja** (WhatsApp, correo o archivo) y en la computadora Ajustes → Respaldo de datos → **Recibir ventas de emergencia**. Recibir el mismo archivo dos veces no duplica nada.
 
 ## Caja
 - **Abrir caja** al empezar el día con el dinero para dar cambio (la app lo pide antes del primer cobro).
@@ -61,5 +67,8 @@ Punto de venta para cafetería: vender con fotos, personalizar bebidas, cobrar (
 - **Sincronización**: `src/lib/sincro.ts` (cola de envío, avisos en vivo por Server-Sent Events, reintentos). Primer equipo con servidor vacío → sube todo; equipo nuevo con servidor con datos → descarga todo (conserva lo propio no-ejemplo).
 - **Inventario**: stock = suma de movimientos (`kv.stock` como resumen, se recalcula en segundo plano). Receta por producto + `factor` / `reemplaza` / `receta` por opción (`src/lib/inventario.ts`). La venta guarda `consumo` para devolverlo exacto al anular.
 - **Caja**: turnos por equipo (`src/lib/caja.ts`); pago mixto en `pago.partes`.
+- **Copia propia en tablets**: el service worker solo funciona en contexto seguro; por WiFi (`http://192.168…`) hace falta la bandera de Chrome `unsafely-treat-insecure-origin-as-secure` con el origen de la caja (pasos con botones de copiar en Ajustes → `CopiaPropia`). Sin ella, `App.tsx` precarga todas las pantallas para que sigan abriendo si se cae el WiFi con la app abierta. El servidor manda `Content-Length` en los archivos.
+- **Dirección fija**: `/api/info` (solo a la propia PC) incluye `redes` (IP + MAC por adaptador) y `direccionAnterior` si la IP cambió desde el último arranque (`meta.ultimaIp`).
+- **Caja de emergencia** (`src/lib/emergencia.ts`, `src/components/Emergencia.tsx`): en equipos sin caja principal (versión de GitHub Pages) `dispositivo.emergencia` con serie 901–909. Carga el menú desde el respaldo de Ajustes o desde `datos/respaldos` (formato `cafeteria-pos-servidor`). "Pasar ventas" arma un archivo `pase-de-emergencia` (ventas, movimientos venta/anulación/compra/merma, turnos del equipo); la caja lo recibe agregando solo lo nuevo por id (`recibirPase`), filtra insumos que no existen y no suma dos veces el stock cuando la caja principal reenvía esos movimientos (`yaSumados`).
 - Desarrollo: `npm run dev` (5180). Versión final: `npm run build` y `npm run servidor` (5181). `npm run preview` sirve sin sincronización.
 - Ilustraciones SVG propias: `src/components/Ilustracion.tsx`. Menú, insumos y recetas de ejemplo: `src/data/semilla.ts`.

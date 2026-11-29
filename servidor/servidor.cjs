@@ -458,7 +458,8 @@ function programarRespaldo() {
 }
 
 /* ───────── Utilidades HTTP ───────── */
-function direccionesLAN() {
+/** Tarjetas de red de esta computadora (WiFi / cable): dirección y MAC (la MAC sirve para fijar la dirección en el router) */
+function redesLAN() {
   const out = [];
   const redes = os.networkInterfaces();
   Object.keys(redes).forEach(function (nombre) {
@@ -466,11 +467,32 @@ function direccionesLAN() {
       if (i.family !== 'IPv4' && i.family !== 4) return;
       if (i.internal) return;
       if (/vEthernet|WSL|VirtualBox|VMware|Hyper-V/i.test(nombre)) return;
-      out.push('http://' + i.address + ':' + PUERTO);
+      out.push({ ip: i.address, mac: String(i.mac || '').toUpperCase(), adaptador: nombre });
     });
   });
   return out;
 }
+
+function direccionesLAN() {
+  return redesLAN().map(function (r) {
+    return 'http://' + r.ip + ':' + PUERTO;
+  });
+}
+
+/* Si la dirección de la computadora cambió desde la última vez, las tablets que guardan su
+   propia copia de la app no la encuentran: se avisa en la ventana negra y en Ajustes */
+let direccionAnterior = '';
+(function revisarDireccion() {
+  const actual = redesLAN().map(function (r) {
+    return r.ip;
+  });
+  if (!actual.length) return;
+  if (meta.ultimaIp && actual.indexOf(meta.ultimaIp) === -1) direccionAnterior = meta.ultimaIp;
+  if (meta.ultimaIp !== actual[0]) {
+    meta.ultimaIp = actual[0];
+    guardarMeta();
+  }
+})();
 
 function enviar(res, codigo, texto) {
   res.writeHead(codigo, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -521,13 +543,19 @@ function archivo(req, res, ruta) {
   if (completo.indexOf(DIST) !== 0) return json(res, 403, { error: 'No permitido' });
   fs.stat(completo, function (err, st) {
     const servir = !err && st.isFile() ? completo : path.join(DIST, 'index.html');
-    const ext = path.extname(servir);
-    const inmutable = servir.indexOf(path.sep + 'assets' + path.sep) !== -1;
-    res.writeHead(200, {
-      'Content-Type': TIPOS[ext] || 'application/octet-stream',
-      'Cache-Control': inmutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+    fs.stat(servir, function (err2, st2) {
+      if (err2) return json(res, 404, { error: 'No encontrado' });
+      const ext = path.extname(servir);
+      const inmutable = servir.indexOf(path.sep + 'assets' + path.sep) !== -1;
+      // Con el tamaño exacto: el navegador puede guardar la app en el equipo (service worker)
+      res.writeHead(200, {
+        'Content-Type': TIPOS[ext] || 'application/octet-stream',
+        'Content-Length': st2.size,
+        'Cache-Control': inmutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+      });
+      if (req.method === 'HEAD') return res.end();
+      fs.createReadStream(servir).pipe(res);
     });
-    fs.createReadStream(servir).pipe(res);
   });
 }
 
@@ -557,7 +585,8 @@ const servidor = http.createServer(function (req, res) {
   (async function () {
     try {
       if (ruta === '/api/info' && req.method === 'GET') {
-        return json(res, 200, { app: 'cafeteria-pos', versionApi: VERSION_API, servidorId: meta.servidorId, seq: meta.seq, ahora: Date.now(), registros: vigentes, direcciones: direccionesLAN(), autorizado: autorizado(req, url), local: esLocal(req) });
+        const local = esLocal(req);
+        return json(res, 200, { app: 'cafeteria-pos', versionApi: VERSION_API, servidorId: meta.servidorId, seq: meta.seq, ahora: Date.now(), registros: vigentes, direcciones: direccionesLAN(), autorizado: autorizado(req, url), local: local, redes: local ? redesLAN() : undefined, direccionAnterior: local ? direccionAnterior : undefined });
       }
       if (ruta === '/api/registrar' && req.method === 'POST') {
         const r = registrarEquipo(req, url, await leerCuerpo(req, 64 * 1024));
@@ -643,12 +672,18 @@ servidor.listen(PUERTO, '0.0.0.0', function () {
   console.log('  ==========================================================');
   console.log('   CAFETERIA POS - caja principal funcionando');
   console.log('   En esta computadora:  http://localhost:' + PUERTO);
-  const dirs = direccionesLAN();
-  if (dirs.length) {
+  const redes = redesLAN();
+  if (redes.length) {
     console.log('   En tablets y celulares (mismo WiFi):');
-    dirs.forEach(function (d) {
-      console.log('      ' + d);
+    redes.forEach(function (r) {
+      console.log('      http://' + r.ip + ':' + PUERTO + '   (MAC ' + r.mac + ', para fijarla en el router)');
     });
+  }
+  if (direccionAnterior) {
+    console.log('');
+    console.log('   OJO: la direccion de esta computadora CAMBIO (antes era ' + direccionAnterior + ').');
+    console.log('   Las tablets deben abrir la direccion nueva. Para que no vuelva a pasar,');
+    console.log('   fijala en el router (guia: Direccion fija de la computadora).');
   }
   console.log('   Codigo para conectar un equipo nuevo:  ' + meta.codigo);
   console.log('   Datos en: ' + DATOS);

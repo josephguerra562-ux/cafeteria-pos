@@ -122,3 +122,12 @@ Sin errores en la consola.
 ## Lo que no se pudo probar desde aquí
 - Una PC real con Windows 7/8 (el motor de Node 12 y `motor.bat` sí se probaron en esta PC, y la detección de versión de Windows con los valores de 7, 8, 8.1 y 10).
 - Una tablet real en el WiFi del local, ni la impresora de tickets real.
+
+# Mejora — Seguir vendiendo si la computadora no prende (29/11/2026)
+
+- **Tablets con copia propia**: con un ajuste de Chrome (una vez por tablet, pasos con botones de copiar en Ajustes) la tablet guarda la app y abre aunque la computadora esté apagada; vende y envía todo sola al volver. Probado: con la caja apagada la app abrió, vendió la 001-000140 y al prender la caja la cola quedó en 0 y la venta llegó.
+- **Sin el ajuste**: la app trae todas sus pantallas al abrir, así siguen funcionando si se cae el WiFi con la app abierta.
+- **Dirección fija**: la ventana negra y Ajustes muestran la MAC para reservar la dirección en el router, y avisan si la dirección cambió. Probado simulando un cambio.
+- **Caja de emergencia** (versión por internet, serie 901–909): carga el menú desde un respaldo (también el de `datos\respaldos`), vende con su propia serie y pasa las ventas a la caja con un archivo. Probado: 2 ventas ($4,90) pasaron a la caja, el inventario bajó una sola vez (café 3200 → 3166, leche 9000 → 8850) y recibir el mismo archivo otra vez no duplicó nada.
+- **Arreglo de paso**: la caja ahora manda el tamaño de cada archivo (`Content-Length`), como cualquier servidor web.
+- Sin probar aquí: el ajuste de Chrome en una tablet Android real y el botón "Enviar por WhatsApp" (en el navegador de pruebas solo existe "Descargar").

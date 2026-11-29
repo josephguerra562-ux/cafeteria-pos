@@ -30,6 +30,7 @@ import type {
   Vista,
 } from './tipos';
 import type { EstadoRed } from './sincro';
+import type { AnalisisPase } from './emergencia';
 
 /** Días de ventas que se mantienen en memoria; lo más antiguo se lee de la base solo cuando se pide */
 export const DIAS_EN_MEMORIA = 62;
@@ -77,6 +78,9 @@ export interface Red {
   pendientes: number;
   ultimaSincro: number | null;
   direcciones: string[];
+  /** solo en la computadora de la caja */
+  redes?: { ip: string; mac: string; adaptador: string }[];
+  direccionAnterior?: string;
 }
 
 type Impresion = { tipo: 'venta'; venta: Venta } | { tipo: 'resumen'; ventas: Venta[]; titulo: string } | { tipo: 'turno'; turno: TurnoCaja; ventas: Venta[] };
@@ -99,6 +103,8 @@ interface Estado {
   turnos: TurnoCaja[];
   hayDemo: boolean;
   ultimoRespaldo: number | null;
+  /** caja de emergencia: cuándo se pasaron las ventas a la caja por última vez */
+  ultimoPase: number | null;
   hayActualizacion: boolean;
   red: Red;
   /** mostrar la ventana para escribir el código de enlace */
@@ -157,6 +163,11 @@ interface Estado {
   restablecerTodo: () => Promise<void>;
   exportarRespaldo: () => Promise<string>;
   importarRespaldo: (json: string) => Promise<void>;
+
+  activarEmergencia: (o: { punto: string; nombre: string; respaldo?: string }) => Promise<void>;
+  salirDeEmergencia: () => void;
+  marcarPase: () => Promise<void>;
+  recibirPase: (a: AnalisisPase) => Promise<void>;
 }
 
 let escuchandoHash = false;
@@ -226,6 +237,9 @@ async function eliminar(coleccion: Exclude<Coleccion, 'ajustes'>, ids: string[])
   await db.borrarVarios(ALMACEN[coleccion], ids);
   await sincro.encolar(ids.map((id) => ({ coleccion, id, datos: null, borrado: true })));
 }
+
+/** Movimientos que este equipo ya sumó al stock (los recibidos de una caja de emergencia): no se suman otra vez cuando la caja principal los reenvía */
+const yaSumados = new Set<string>();
 
 function porId<T extends { id: string }>(lista: T[]): Map<string, T> {
   return new Map(lista.map((x) => [x.id, x]));
@@ -387,6 +401,7 @@ export const useTienda = create<Estado>()((set, get) => {
       insumos = m.insumos;
       await db.kvGuardar('inventarioListo', true);
     }
+    const ultimoPase = (await db.kvLeer<number>('ultimoPase')) ?? null;
     const [ventas, turnos, enEspera, hayDemoGuardado, ultimoRespaldo, pedidoGuardado, stockGuardado, dispActual] = await Promise.all([
       db.ventasEntre(corte, Infinity),
       db.turnosDesde(corte),
@@ -422,6 +437,7 @@ export const useTienda = create<Estado>()((set, get) => {
       turnos,
       hayDemo: hayDemoGuardado ?? ventas.some((v) => v.demo),
       ultimoRespaldo: ultimoRespaldo ?? null,
+      ultimoPase,
       pedido: pedidoGuardado ?? pedidoVacio(),
       enEspera,
       versionVentas: get().versionVentas + 1,
@@ -463,6 +479,7 @@ export const useTienda = create<Estado>()((set, get) => {
     turnos: [],
     hayDemo: false,
     ultimoRespaldo: null,
+    ultimoPase: null,
     hayActualizacion: false,
     red: { estado: 'buscando', pendientes: 0, ultimaSincro: null, direcciones: [] },
     verEnlace: true,
@@ -800,7 +817,7 @@ export const useTienda = create<Estado>()((set, get) => {
           case 'movimientos':
             tocoVentas = true;
             // Los movimientos propios ya se sumaron al crearlos
-            if (!completo && !c.borrado && (c.datos as Movimiento).dispositivo !== miId) stock = sumarItems(stock, (c.datos as Movimiento).items);
+            if (!completo && !c.borrado && (c.datos as Movimiento).dispositivo !== miId && !yaSumados.has(c.id)) stock = sumarItems(stock, (c.datos as Movimiento).items);
             if (c.borrado) setTimeout(() => void get().recalcularStock(), 500);
             break;
           default: {
@@ -943,36 +960,89 @@ export const useTienda = create<Estado>()((set, get) => {
     },
 
     importarRespaldo: async (json) => {
-      const d = JSON.parse(json);
-      if (d.app !== 'cafeteria-pos' || !d.ajustes || !Array.isArray(d.productos)) throw new Error('El archivo no es un respaldo válido de esta app');
-      const ventas: Venta[] = Array.isArray(d.ventas) ? d.ventas.map((v: Venta) => ({ ...v, punto: v.punto ?? '001' })) : [];
+      // Se carga solo cuando hace falta (no pesa en la apertura de la app)
+      const { leerRespaldo, ventasPropias } = await import('./emergencia');
+      const d = leerRespaldo(json);
+      const ventas: Venta[] = d.ventas.map((v) => ({ ...v, punto: v.punto ?? '001' }));
       const dispositivo = get().dispositivo;
+      guardarPendientes();
+      // La caja de emergencia conserva lo que vendió (todavía tiene que pasarlo a la caja)
+      const propios = dispositivo.emergencia ? await ventasPropias(dispositivo) : null;
       pendientes.clear();
       const servidorId = await db.kvLeer<string>('servidorId');
       const seq = await db.kvLeer<number>('seqServidor');
       const llave = await db.kvLeer<string>('llave');
+      const ultimoPase = await db.kvLeer<number>('ultimoPase');
       await db.vaciarTodo();
       await db.kvGuardar('dispositivo', dispositivo);
       if (llave) await db.kvGuardar('llave', llave);
       if (servidorId) await db.kvGuardar('servidorId', servidorId);
       if (seq) await db.kvGuardar('seqServidor', seq);
+      if (ultimoPase) await db.kvGuardar('ultimoPase', ultimoPase);
       await db.kvGuardar('ajustes', d.ajustes);
       await db.kvGuardar('hayDemo', ventas.some((v) => v.demo));
       await db.kvGuardar('ultimoRespaldo', Date.now());
-      await db.guardarVarios('categorias', d.categorias ?? []);
+      await db.guardarVarios('categorias', d.categorias);
       await db.guardarVarios('productos', d.productos);
-      await db.guardarVarios('espera', d.enEspera ?? []);
+      await db.guardarVarios('espera', d.enEspera);
       await db.guardarVarios('ventas', ventas);
-      if (Array.isArray(d.insumos)) {
+      if (d.insumos) {
         await db.guardarVarios('insumos', d.insumos);
-        await db.guardarVarios('movimientos', d.movimientos ?? []);
-        await db.guardarVarios('turnos', d.turnos ?? []);
+        await db.guardarVarios('movimientos', d.movimientos);
+        await db.guardarVarios('turnos', d.turnos);
         await db.kvGuardar('inventarioListo', true);
+      }
+      if (propios) {
+        await db.guardarVarios('ventas', propios.ventas);
+        await db.guardarVarios('movimientos', propios.movimientos);
+        await db.guardarVarios('turnos', propios.turnos);
       }
       await db.kvGuardar('stock', await db.sumarStock());
       // Conectado a una caja principal: el respaldo también se le envía
       if (sincro.sincroActiva()) await get().subirTodo();
       await recargar();
+    },
+
+    /* ───────── Caja de emergencia ───────── */
+
+    activarEmergencia: async ({ punto, nombre, respaldo }) => {
+      const mayor = await db.mayorNumero(punto);
+      set((s) => ({ dispositivo: { ...s.dispositivo, emergencia: true, punto, nombre: nombre.trim() || 'Caja de emergencia', siguienteNumero: mayor + 1 } }));
+      await db.kvGuardar('dispositivo', get().dispositivo);
+      if (respaldo) await get().importarRespaldo(respaldo);
+      else if (get().hayDemo) await get().borrarVentasDemo();
+    },
+
+    salirDeEmergencia: () => {
+      set((s) => ({ dispositivo: { ...s.dispositivo, emergencia: false } }));
+      guardarDispositivoYa();
+    },
+
+    marcarPase: async () => {
+      const ahora = Date.now();
+      await db.kvGuardar('ultimoPase', ahora);
+      set({ ultimoPase: ahora });
+    },
+
+    /** La caja recibe las ventas de un equipo de emergencia (y las comparte con los demás equipos) */
+    recibirPase: async (a) => {
+      guardarPendientes();
+      if (a.ventas.length) await persistir('ventas', a.ventas);
+      if (a.turnos.length) await persistir('turnos', a.turnos);
+      if (a.movimientos.length) {
+        for (const m of a.movimientos) yaSumados.add(m.id);
+        await persistir('movimientos', a.movimientos);
+      }
+      set((s) => {
+        const ventas = porId(s.ventas);
+        for (const v of a.ventas) if (v.fecha >= s.corte) ventas.set(v.id, v);
+        const turnos = porId(s.turnos);
+        for (const x of a.turnos) turnos.set(x.id, x);
+        let stock = s.stock;
+        for (const m of a.movimientos) stock = sumarItems(stock, m.items);
+        return { ventas: [...ventas.values()].sort((x, y) => x.fecha - y.fecha), turnos: [...turnos.values()], stock, versionVentas: s.versionVentas + 1 };
+      });
+      guardarStock();
     },
   };
 });

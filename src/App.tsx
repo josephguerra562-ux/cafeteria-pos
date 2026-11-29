@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTienda } from './lib/store';
 import { Encabezado, NavInferior } from './components/Encabezado';
 import { Avisos, AvisoVersion, DialogoConfirmar, Logo } from './components/comunes';
@@ -7,24 +7,41 @@ import { ModalEnlace } from './components/ModalEnlace';
 import { Vender } from './pages/Vender';
 
 // Las pantallas de gestión se cargan recién cuando se abren: la de ventas arranca más rápido
-const Pedidos = lazy(() => import('./pages/Pedidos').then((m) => ({ default: m.Pedidos })));
-const Productos = lazy(() => import('./pages/Productos').then((m) => ({ default: m.Productos })));
-const Reportes = lazy(() => import('./pages/Reportes').then((m) => ({ default: m.Reportes })));
-const Ajustes = lazy(() => import('./pages/Ajustes').then((m) => ({ default: m.Ajustes })));
-const Caja = lazy(() => import('./pages/Caja').then((m) => ({ default: m.Caja })));
-const Inventario = lazy(() => import('./pages/Inventario').then((m) => ({ default: m.Inventario })));
+const cargarPedidos = () => import('./pages/Pedidos');
+const cargarProductos = () => import('./pages/Productos');
+const cargarReportes = () => import('./pages/Reportes');
+const cargarAjustes = () => import('./pages/Ajustes');
+const cargarCaja = () => import('./pages/Caja');
+const cargarInventario = () => import('./pages/Inventario');
+const cargarEmergencia = () => import('./components/Emergencia');
+const Pedidos = lazy(() => cargarPedidos().then((m) => ({ default: m.Pedidos })));
+const Productos = lazy(() => cargarProductos().then((m) => ({ default: m.Productos })));
+const Reportes = lazy(() => cargarReportes().then((m) => ({ default: m.Reportes })));
+const Ajustes = lazy(() => cargarAjustes().then((m) => ({ default: m.Ajustes })));
+const Caja = lazy(() => cargarCaja().then((m) => ({ default: m.Caja })));
+const Inventario = lazy(() => cargarInventario().then((m) => ({ default: m.Inventario })));
+const ModalActivarEmergencia = lazy(() => cargarEmergencia().then((m) => ({ default: m.ModalActivarEmergencia })));
+const ModalPasarVentas = lazy(() => cargarEmergencia().then((m) => ({ default: m.ModalPasarVentas })));
 
 export function App() {
   const cargado = useTienda((s) => s.cargado);
   const vista = useTienda((s) => s.vista);
   const iniciar = useTienda((s) => s.iniciar);
   const mensajeCarga = useTienda((s) => s.mensajeCarga);
-  // La copia publicada en internet (GitHub Pages) no se conecta con la caja del local
-  const esDemoWeb = useTienda((s) => s.red.estado === 'solo') && location.hostname.endsWith('github.io');
 
   useEffect(() => {
     void iniciar();
   }, [iniciar]);
+
+  // Sin copia propia de la app (tablet abierta por WiFi): se traen ya todas las pantallas,
+  // así siguen abriendo aunque después se caiga el WiFi o se apague la caja principal
+  useEffect(() => {
+    if (!cargado || navigator.serviceWorker?.controller) return;
+    const t = setTimeout(() => {
+      for (const f of [cargarPedidos, cargarCaja, cargarInventario, cargarProductos, cargarReportes, cargarAjustes]) void f().catch(() => {});
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [cargado]);
 
   if (!cargado) {
     return (
@@ -38,11 +55,7 @@ export function App() {
   return (
     <div className="app">
       <Encabezado />
-      {esDemoWeb && (
-        <div className="banda-demo">
-          <b>Versión de demostración.</b> Lo que registres aquí se queda solo en este equipo y no llega a la caja del local. Para trabajar en el local, abre la dirección que muestra la computadora de la caja.
-        </div>
-      )}
+      <BandaEmergencia />
       <main className="contenido">
         {vista === 'vender' ? (
           <Vender />
@@ -66,6 +79,45 @@ export function App() {
       <ModalEnlace />
       <ZonaImpresion />
     </div>
+  );
+}
+
+/** Versión por internet: demostración o caja de emergencia (cuando la computadora de la caja no prende) */
+function BandaEmergencia() {
+  const estado = useTienda((s) => s.red.estado);
+  const dispositivo = useTienda((s) => s.dispositivo);
+  const ultimoPase = useTienda((s) => s.ultimoPase);
+  const porPasar = useTienda((s) => (s.dispositivo.emergencia ? s.ventas.filter((v) => v.dispositivo === s.dispositivo.id && !v.demo && v.fecha > (s.ultimoPase ?? 0)).length : 0));
+  const [modal, setModal] = useState<null | 'activar' | 'pasar'>(null);
+  const esWeb = location.hostname.endsWith('github.io');
+  if (!dispositivo.emergencia && !(esWeb && estado === 'solo')) return null;
+  return (
+    <>
+      {dispositivo.emergencia ? (
+        <div className="banda-demo emergencia">
+          <span>
+            <b>Caja de emergencia · serie {dispositivo.punto}.</b>{' '}
+            {porPasar ? `${porPasar} ${porPasar === 1 ? 'venta' : 'ventas'} por pasar a la caja.` : ultimoPase ? 'Todo pasado a la caja.' : 'Cuando la caja vuelva, pásale estas ventas.'}
+          </span>
+          <button className="boton chico" onClick={() => setModal('pasar')}>
+            Pasar ventas a la caja
+          </button>
+        </div>
+      ) : (
+        <div className="banda-demo">
+          <span>
+            <b>Versión por internet.</b> Sirve para probar la app o como <b>caja de emergencia</b> si la computadora del local no prende. Lo que registres aquí no llega solo a la caja.
+          </span>
+          <button className="boton chico" onClick={() => setModal('activar')}>
+            Usar como caja de emergencia
+          </button>
+        </div>
+      )}
+      <Suspense fallback={null}>
+        {modal === 'activar' && <ModalActivarEmergencia onCerrar={() => setModal(null)} />}
+        {modal === 'pasar' && <ModalPasarVentas onCerrar={() => setModal(null)} />}
+      </Suspense>
+    </>
   );
 }
 

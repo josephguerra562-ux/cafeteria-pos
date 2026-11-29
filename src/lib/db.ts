@@ -101,6 +101,17 @@ export async function leerTodo<T>(almacen: AlmacenDatos): Promise<T[]> {
   return esperar(db.transaction(almacen).objectStore(almacen).getAll()) as Promise<T[]>;
 }
 
+/** Lee varios registros por su id (los que no existen no aparecen) */
+export async function leerVarios<T extends { id: string }>(almacen: AlmacenDatos, ids: string[]): Promise<Map<string, T>> {
+  const out = new Map<string, T>();
+  if (!ids.length) return out;
+  const db = await abrir();
+  const st = db.transaction(almacen).objectStore(almacen);
+  const lista = await Promise.all(ids.map((id) => esperar(st.get(id)) as Promise<T | undefined>));
+  for (const x of lista) if (x) out.set(x.id, x);
+  return out;
+}
+
 export async function guardar(almacen: AlmacenDatos, valor: unknown): Promise<void> {
   return guardarVarios(almacen, [valor]);
 }

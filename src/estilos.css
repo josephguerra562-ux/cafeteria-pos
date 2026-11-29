@@ -2897,11 +2897,82 @@ select.entrada {
   color: #7a5410;
   font-size: 13.5px;
   line-height: 1.4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.banda-demo > span {
+  flex: 1 1 260px;
+}
+.banda-demo .boton {
+  flex: none;
+}
+.banda-demo.emergencia {
+  background: var(--rojo-suave);
+  border-color: #f2b9b1;
+  color: #8a2a1c;
 }
 @media (max-width: 900px) {
   .banda-demo {
     margin: 0 12px 10px;
   }
+}
+
+/* Caja de emergencia y copia propia de la app */
+.resumen-pase {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--verde-50);
+  border: 1px solid var(--borde);
+  margin-bottom: 12px;
+}
+.resumen-pase b {
+  font-size: 18px;
+  color: var(--verde-700);
+}
+.resumen-pase small {
+  color: var(--gris);
+}
+.pasos {
+  margin: 8px 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.copiable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 12px;
+  background: var(--crema-3);
+  border: 1px solid var(--borde);
+}
+.copiable code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--verde-700);
+  user-select: all;
+}
+.aviso-rojo {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--rojo-suave);
+  color: #8a2a1c;
+  font-size: 13.5px;
+  line-height: 1.4;
 }
 
 .codigo-enlace {

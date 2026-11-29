@@ -18,6 +18,9 @@ export interface InfoServidor {
   direcciones: string[];
   autorizado?: boolean;
   local?: boolean;
+  /** solo en la computadora de la caja: sus tarjetas de red (para fijar la dirección en el router) */
+  redes?: { ip: string; mac: string; adaptador: string }[];
+  direccionAnterior?: string;
 }
 
 export interface EquipoRed {
@@ -288,7 +291,7 @@ export async function iniciarSincro(infoPrevia?: InfoServidor | null): Promise<v
     return;
   }
   desfase = info.ahora - Date.now();
-  estado('buscando', { direcciones: info.direcciones });
+  estado('buscando', { direcciones: info.direcciones, redes: info.redes, direccionAnterior: info.direccionAnterior });
   try {
     await registrarEquipo();
   } catch (e) {

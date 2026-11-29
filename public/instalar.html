@@ -56,6 +56,8 @@
       <a href="#primera-vez">Dejarla lista</a>
       <a href="#diario">Uso diario</a>
       <a href="#tablets">Tablets y celulares</a>
+      <a href="#ip-fija">Dirección fija</a>
+      <a href="#emergencia">Si la computadora no prende</a>
       <a href="#actualizar">Actualizar</a>
       <a href="#respaldos">Respaldos</a>
       <a href="#problemas">Problemas</a>
@@ -135,8 +137,18 @@
         <li>En la tablet abre <b>Chrome</b> y escribe la dirección que muestra la ventana negra, por ejemplo <code>http://192.168.1.20:5181</code>.</li>
         <li>Escribe el <b>código de 6 números</b> que muestra la ventana negra (también está en la computadora en <b>Ajustes → Este equipo y la red</b>).</li>
         <li>Listo: lo que se venda en la tablet aparece en la computadora y al revés. Cada equipo numera sus comprobantes con su propia serie (001 la computadora, 002, 003… las tablets).</li>
-        <li>Opcional: en Chrome, menú ⋮ → <b>“Agregar a pantalla principal”</b> para tenerla como app.</li>
       </ol>
+
+      <h3>Que la tablet abra aunque la computadora esté apagada (recomendado, una vez por tablet)</h3>
+      <p>Sin este ajuste, la tablet sigue vendiendo si se cae el WiFi <b>mientras la app está abierta</b>, pero si la app se cierra no vuelve a abrir hasta que la computadora regrese. Con el ajuste, la tablet guarda su propia copia de la app: abre siempre, vende normal y envía todo sola cuando la computadora vuelve.</p>
+      <ol>
+        <li>En la tablet, dentro de la app: <b>Ajustes → Instalar en tablet, celular o PC</b>. Ahí están los pasos con botones de <b>Copiar</b>.</li>
+        <li>Abre una pestaña nueva de Chrome, pega <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code> en la barra de arriba y toca Ir.</li>
+        <li>En la opción resaltada <b>“Insecure origins treated as secure”</b> pega la dirección de la caja (la misma que abriste, por ejemplo <code>http://192.168.1.20:5181</code>).</li>
+        <li>Cambia <b>Disabled</b> por <b>Enabled</b> y toca <b>Relaunch</b>.</li>
+        <li>Vuelve a abrir la app: en Ajustes aparece <b>✅ Este equipo guarda su propia copia</b>. Luego, menú ⋮ → <b>“Instalar aplicación”</b> para tenerla con su ícono.</li>
+      </ol>
+      <p class="nota">Para que esto funcione siempre, la computadora debe tener <b>dirección fija</b> (siguiente paso). En <b>iPad o iPhone</b> no existe este ajuste: si la computadora no prende, usa la <a href="#emergencia">caja de emergencia</a>.</p>
       <ul>
         <li>Si la tablet se queda sin WiFi, sigue vendiendo y sube las ventas sola cuando vuelve.</li>
         <li>Para quitarle el acceso a un equipo (por ejemplo, un celular perdido): en la computadora, <b>Ajustes → Quitar acceso</b>. Puedes también <b>Cambiar</b> el código.</li>
@@ -144,8 +156,42 @@
       </ul>
     </div>
 
+    <div class="tarjeta" id="ip-fija">
+      <h2>6. Dirección fija de la computadora (recomendado, una sola vez)</h2>
+      <p>El router le da a la computadora una dirección (por ejemplo <code>192.168.1.20</code>) y a veces la cambia. Si cambia, las tablets ya no la encuentran. Para evitarlo, se le “reserva” esa dirección en el router:</p>
+      <ol>
+        <li>En la computadora, abre la app: <b>Ajustes → Este equipo y la red</b>. Anota la <b>dirección</b> y la <b>MAC</b> (algo como <code>50:2E:91:2B:EC:50</code>). También salen en la ventana negra.</li>
+        <li>En el navegador de la computadora escribe la dirección del router: casi siempre <code>192.168.1.1</code>, <code>192.168.0.1</code> o <code>192.168.100.1</code>. El usuario y la contraseña suelen estar en la etiqueta de abajo del router.</li>
+        <li>Busca la parte de <b>DHCP</b> y dentro algo como <b>“Reserva de direcciones”</b>, “Address Reservation”, “IP estática”, “Static Lease” o “Asignar IP fija”.</li>
+        <li>Agrega una reserva con la <b>MAC</b> de la computadora y la <b>misma dirección</b> que tiene ahora. Guarda.</li>
+      </ol>
+      <p class="nota">¿No encuentras la opción? Llama a tu proveedor de internet y pide: “reservar la IP de mi computadora en el router”. Si algún día la dirección cambia igual, la ventana negra y Ajustes te avisan con la dirección nueva.</p>
+    </div>
+
+    <div class="tarjeta" id="emergencia">
+      <h2>7. Si la computadora no prende: caja de emergencia</h2>
+      <p>Las tablets con su copia propia (paso 5) siguen vendiendo solas. Para cualquier otro celular o tablet (o un iPad), existe la <b>caja de emergencia</b>: la versión por internet de la app, que vende con su propia serie de comprobantes (<b>901</b>) y después le pasa todo a la caja.</p>
+      <h3>Prepárala antes (una vez, 5 minutos)</h3>
+      <ol>
+        <li>En el celular o tablet de emergencia, con internet, abre <a href="./">josephguerra562-ux.github.io/cafeteria-pos</a> y toca menú ⋮ → <b>“Instalar aplicación”</b>. Queda guardada y abre aunque después no haya internet.</li>
+        <li>Cada semana (o cuando cambies precios), en la computadora: <b>Ajustes → Descargar respaldo</b> y envíate ese archivo al celular (WhatsApp a ti mismo, Drive o correo).</li>
+      </ol>
+      <h3>Cuando la computadora no prende</h3>
+      <ol>
+        <li>Abre la app de emergencia y toca <b>“Usar como caja de emergencia”</b>.</li>
+        <li>Deja la serie <b>901</b> (si usan dos equipos de emergencia a la vez, el otro con <b>902</b>), toca <b>“Cargar mi menú desde un respaldo”</b>, elige el archivo y toca <b>Activar</b>. Sin respaldo se usa el menú de ejemplo y puedes cambiar los precios en Productos.</li>
+        <li>Vende normal: abrir caja, cobrar, cerrar caja. La franja roja de arriba cuenta las ventas que faltan pasar.</li>
+      </ol>
+      <h3>Cuando la computadora vuelve</h3>
+      <ol>
+        <li>En el equipo de emergencia toca <b>“Pasar ventas a la caja”</b> → <b>Enviar por WhatsApp, correo…</b> (o Descargar el archivo y pasarlo en USB).</li>
+        <li>En la computadora (o en una tablet conectada): <b>Ajustes → Respaldo de datos → “Recibir ventas de emergencia”</b> y elige ese archivo.</li>
+        <li>Listo: las ventas, la caja y el inventario quedan al día en todos los equipos. Enviar el mismo archivo dos veces <b>no duplica nada</b>.</li>
+      </ol>
+    </div>
+
     <div class="tarjeta" id="actualizar">
-      <h2>6. Actualizar a una versión nueva</h2>
+      <h2>8. Actualizar a una versión nueva</h2>
       <ol>
         <li>Cierra la caja del día si estaba abierta y luego cierra la ventana negra.</li>
         <li>Con internet, haz doble clic en <code>actualizar</code> (en <code>C:\CafeteriaPOS</code>).</li>
@@ -155,7 +201,7 @@
     </div>
 
     <div class="tarjeta" id="respaldos">
-      <h2>7. Respaldos y cambiar de computadora</h2>
+      <h2>9. Respaldos y cambiar de computadora</h2>
       <ul>
         <li>La app guarda una <b>copia automática</b> en <code>C:\CafeteriaPOS\datos\respaldos</code> (una por día, últimos 30 días): 5 minutos después de cada cambio, cada hora y al cerrar la ventana negra.</li>
         <li>Una vez por semana copia la carpeta <code>datos</code> a un <b>USB</b> o a la nube (Google Drive, OneDrive).</li>
@@ -173,8 +219,16 @@
           <li>Firewall: si al principio no tocaste “Permitir”, abre <b>Panel de control → Firewall de Windows → Permitir una aplicación</b> y marca <b>Node.js</b> en “Privada”.
             Otra opción: en Windows 10/11, Configuración → Red → propiedades del WiFi → perfil <b>Privado</b>.</li>
           <li>Si la computadora cambió de dirección (el número después de <code>192.168.</code>), usa la que muestra ahora la ventana negra.
-            Para que no cambie, en el router se puede “reservar la IP” de la computadora.</li>
+            Para que no cambie, <a href="#ip-fija">fíjala en el router</a>.</li>
         </ul>
+      </details>
+      <details>
+        <summary>La computadora no prende y hay que seguir vendiendo</summary>
+        <p>Las tablets con su copia propia siguen vendiendo solas. En cualquier otro equipo usa la <a href="#emergencia">caja de emergencia</a> y después pasa las ventas a la caja.</p>
+      </details>
+      <details>
+        <summary>En la tablet no aparece ✅ después del ajuste de Chrome</summary>
+        <p>Revisa que pegaste la dirección exacta de la caja (con <code>http://</code> y el <code>:5181</code> del final), que quedó en <b>Enabled</b> y que tocaste <b>Relaunch</b>. Después cierra la app y ábrela otra vez con la computadora prendida.</p>
       </details>
       <details>
         <summary>La pantalla queda en blanco o dice “Este navegador es muy antiguo”</summary>

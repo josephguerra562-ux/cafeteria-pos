@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Database, Download, MonitorSmartphone, Network, Percent, Plus, Printer, ReceiptText, RotateCcw, Store, Trash2, Upload, Users, Wifi, WifiOff } from 'lucide-react';
+import { Copy, Database, Download, Inbox, LifeBuoy, MonitorSmartphone, Network, Percent, Plus, Printer, ReceiptText, RotateCcw, Send, Store, Trash2, Upload, Users, Wifi, WifiOff } from 'lucide-react';
 import { useTienda } from '../lib/store';
-import { calcularTotales, descargarArchivo, fecha, leerNumero, numeroComprobante } from '../lib/calculos';
+import { calcularTotales, descargarArchivo, dinero, fecha, leerNumero, numeroComprobante } from '../lib/calculos';
+import { analizarPase, copiarTexto, esPaseDeEmergencia } from '../lib/emergencia';
+import { ModalActivarEmergencia, ModalPasarVentas } from '../components/Emergencia';
 import { contar, espacioUsado, mayorNumero } from '../lib/db';
 import { codigoDeEnlace, listarEquipos, quitarAcceso, type EquipoRed } from '../lib/sincro';
 import type { Venta } from '../lib/tipos';
@@ -29,7 +31,9 @@ export function Ajustes() {
   const restablecerTodo = useTienda((s) => s.restablecerTodo);
   const exportarRespaldo = useTienda((s) => s.exportarRespaldo);
   const importarRespaldo = useTienda((s) => s.importarRespaldo);
+  const recibirPase = useTienda((s) => s.recibirPase);
   const archivoRef = useRef<HTMLInputElement>(null);
+  const paseRef = useRef<HTMLInputElement>(null);
   const [nuevoCajero, setNuevoCajero] = useState('');
   const [ivaTxt, setIvaTxt] = useState(String(ajustes.ivaPorcentaje));
   const [puedeInstalar, setPuedeInstalar] = useState(!!eventoInstalar);
@@ -57,6 +61,27 @@ export function Ajustes() {
     window.addEventListener('beforeinstallprompt', fn);
     return () => window.removeEventListener('beforeinstallprompt', fn);
   }, []);
+
+  /** Ventas que hizo un equipo de emergencia mientras esta caja no estaba */
+  const recibirVentas = async (texto: string) => {
+    try {
+      const a = await analizarPase(texto, new Set(useTienda.getState().insumos.map((i) => i.id)));
+      if (!a.ventas.length && !a.movimientos.length && !a.turnos.length) {
+        avisar('Esas ventas ya estaban en la caja: no hay nada nuevo', 'info');
+        return;
+      }
+      const partes = [`${a.nuevas} ${a.nuevas === 1 ? 'venta nueva' : 'ventas nuevas'} por ${dinero(a.total)}`];
+      if (a.desde !== null && a.hasta !== null) partes.push(`del ${fecha(a.desde)} al ${fecha(a.hasta)}`);
+      if (a.anuladasDespues) partes.push(`${a.anuladasDespues} anuladas después`);
+      let detalle = `Del equipo “${a.equipo}” (serie ${a.punto}): ${partes.join(', ')}. Se agregan a la caja, a los reportes y se descuenta su inventario.`;
+      if (a.repetidos) detalle += ` Ojo: ${a.repetidos} comprobantes repiten número con otras ventas (¿dos equipos usaron la misma serie?). Se agregan igual.`;
+      if (!(await confirmar({ titulo: '¿Recibir estas ventas?', texto: detalle, boton: 'Recibir ventas' }))) return;
+      await recibirPase(a);
+      avisar(`Ventas de emergencia recibidas (${a.nuevas})`);
+    } catch (err) {
+      avisar(err instanceof Error ? err.message : 'No se pudo leer el archivo', 'error');
+    }
+  };
 
   const n = ajustes.negocio;
   const setNegocio = (c: Partial<typeof n>) => void guardarAjustes({ negocio: { ...n, ...c } });
@@ -100,6 +125,7 @@ export function Ajustes() {
 
       <div className="grilla-ajustes">
         <TarjetaRed />
+        <TarjetaEmergencia />
 
         <div className="tarjeta">
           <h3>
@@ -256,36 +282,16 @@ export function Ajustes() {
           <h3>
             <MonitorSmartphone size={18} /> Instalar en tablet, celular o PC
           </h3>
-          {instalada ? (
-            <p className="ayuda">✅ La app ya está instalada en este dispositivo y funciona sin internet.</p>
-          ) : (
-            <>
-              <p className="ayuda" style={{ marginTop: 0 }}>
-                Instálala como una app: se abre a pantalla completa, con su propio ícono, y funciona sin internet.
-              </p>
-              {puedeInstalar ? (
-                <button
-                  className="boton primario"
-                  onClick={async () => {
-                    if (!eventoInstalar) return;
-                    await eventoInstalar.prompt();
-                    eventoInstalar = null;
-                    setPuedeInstalar(false);
-                  }}
-                >
-                  <Download size={18} /> Instalar la app
-                </button>
-              ) : (
-                <p className="ayuda">
-                  <b>Android / Chrome:</b> menú ⋮ → “Instalar aplicación” o “Agregar a la pantalla principal”.
-                  <br />
-                  <b>iPad / iPhone (Safari):</b> botón Compartir → “Agregar a inicio”.
-                  <br />
-                  <b>PC (Chrome / Edge):</b> ícono de instalar en la barra de direcciones.
-                </p>
-              )}
-            </>
-          )}
+          <CopiaPropia
+            puedeInstalar={puedeInstalar && !instalada}
+            instalada={instalada}
+            instalar={async () => {
+              if (!eventoInstalar) return;
+              await eventoInstalar.prompt();
+              eventoInstalar = null;
+              setPuedeInstalar(false);
+            }}
+          />
           <h3 style={{ marginTop: 18 }}>
             <Database size={18} /> Respaldo de datos
           </h3>
@@ -322,9 +328,15 @@ export function Ajustes() {
                 const f = e.target.files?.[0];
                 e.target.value = '';
                 if (!f) return;
-                if (!(await confirmar({ titulo: '¿Restaurar este respaldo?', texto: 'Se reemplazarán TODOS los datos actuales (menú, ventas y ajustes) por los del archivo.', boton: 'Restaurar', peligro: true }))) return;
+                const texto = await f.text();
+                // Si eligieron el archivo de una caja de emergencia, se agregan sus ventas (no se reemplaza nada)
+                if (esPaseDeEmergencia(texto)) return void recibirVentas(texto);
+                const textoAviso = dispositivo.emergencia
+                  ? 'Se reemplazan el menú, el inventario y los ajustes por los del archivo. Las ventas de esta caja de emergencia se conservan.'
+                  : 'Se reemplazarán TODOS los datos actuales (menú, ventas y ajustes) por los del archivo.';
+                if (!(await confirmar({ titulo: '¿Restaurar este respaldo?', texto: textoAviso, boton: 'Restaurar', peligro: !dispositivo.emergencia }))) return;
                 try {
-                  await importarRespaldo(await f.text());
+                  await importarRespaldo(texto);
                   avisar('Respaldo restaurado');
                 } catch (err) {
                   avisar(err instanceof Error ? err.message : 'No se pudo leer el respaldo', 'error');
@@ -332,8 +344,26 @@ export function Ajustes() {
               }}
             />
             <button className="boton" onClick={() => archivoRef.current?.click()}>
-              <Upload size={18} /> Restaurar desde un respaldo
+              <Upload size={18} /> {dispositivo.emergencia ? 'Actualizar el menú desde un respaldo' : 'Restaurar desde un respaldo'}
             </button>
+            {!dispositivo.emergencia && (
+              <>
+                <input
+                  ref={paseRef}
+                  type="file"
+                  accept="application/json,.json"
+                  hidden
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (f) await recibirVentas(await f.text());
+                  }}
+                />
+                <button className="boton" onClick={() => paseRef.current?.click()}>
+                  <Inbox size={18} /> Recibir ventas de emergencia
+                </button>
+              </>
+            )}
             {hayDemo && (
               <button
                 className="boton"
@@ -370,7 +400,8 @@ export function Ajustes() {
                   }
                   return;
                 }
-                if (await confirmar({ titulo: '¿Restablecer la app de fábrica?', texto: 'Se borra TODO (menú, fotos, ventas y ajustes) y vuelve el menú de ejemplo. No se puede deshacer: descarga un respaldo antes.', boton: 'Restablecer todo', peligro: true })) {
+                const textoFabrica = `Se borra TODO (menú, fotos, ventas y ajustes) y vuelve el menú de ejemplo.${dispositivo.emergencia ? ' Incluye las ventas de emergencia: pásalas a la caja antes.' : ''} No se puede deshacer: descarga un respaldo antes.`;
+                if (await confirmar({ titulo: '¿Restablecer la app de fábrica?', texto: textoFabrica, boton: 'Restablecer todo', peligro: true })) {
                   await restablecerTodo();
                   avisar('App restablecida', 'info');
                 }
@@ -477,6 +508,26 @@ function TarjetaRed() {
           ))}
         </div>
       )}
+      {red.direccionAnterior && (
+        <div className="aviso-rojo">
+          <b>La dirección de esta computadora cambió</b> (antes era {red.direccionAnterior}). Las tablets deben abrir la dirección nueva. Para que no vuelva a pasar, fíjala en el router.
+        </div>
+      )}
+      {!!red.redes?.length && (
+        <p className="ayuda" style={{ marginBottom: 0 }}>
+          <b>Dirección fija:</b> para que las tablets siempre encuentren esta computadora, resérvale su dirección en el router (una sola vez).
+          {red.redes.map((r) => (
+            <span key={r.mac + r.ip}>
+              <br />
+              {r.adaptador}: <b className="tabular">{r.ip}</b> · MAC <b className="tabular">{r.mac}</b>
+            </span>
+          ))}
+          <br />
+          <a href="https://josephguerra562-ux.github.io/cafeteria-pos/instalar.html#ip-fija" target="_blank" rel="noreferrer">
+            Cómo hacerlo paso a paso
+          </a>
+        </p>
+      )}
       {equipos && equipos.equipos.length > 0 && (
         <>
           <div className="campo-titulo" style={{ margin: '14px 0 8px' }}>
@@ -516,6 +567,174 @@ function TarjetaRed() {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+const BANDERA_CHROME = 'chrome://flags/#unsafely-treat-insecure-origin-as-secure';
+
+/** Que este equipo guarde su propia copia de la app: así abre aunque la caja principal esté apagada */
+function CopiaPropia({ puedeInstalar, instalada, instalar }: { puedeInstalar: boolean; instalada: boolean; instalar: () => void }) {
+  const avisar = useTienda((s) => s.avisar);
+  const conectado = useTienda((s) => s.red.estado !== 'solo');
+  const [conCopia, setConCopia] = useState(!!navigator.serviceWorker?.controller);
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const revisar = () => setConCopia(!!sw.controller);
+    sw.addEventListener('controllerchange', revisar);
+    void sw.ready.then(revisar);
+    return () => sw.removeEventListener('controllerchange', revisar);
+  }, []);
+  const seguro = window.isSecureContext && 'serviceWorker' in navigator;
+  const esApple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const copiar = async (texto: string) => {
+    if (await copiarTexto(texto)) avisar('Copiado');
+    else avisar('No se pudo copiar: mantén presionado el texto y elige Copiar', 'error');
+  };
+
+  if (!seguro) {
+    return (
+      <>
+        <p className="ayuda" style={{ marginTop: 0 }}>
+          <b>Esta tablet todavía depende de la computadora de la caja:</b> si la app se cierra mientras la computadora está apagada o sin WiFi, no vuelve a abrir hasta que regrese. Con este ajuste de Chrome (una sola vez) guarda su propia copia y abre siempre; lo que vendas se envía solo cuando la computadora vuelva.
+        </p>
+        {esApple ? (
+          <p className="aviso-rojo">
+            En iPad y iPhone no existe este ajuste. Si la computadora de la caja no prende, usa la <b>caja de emergencia</b> por internet: josephguerra562-ux.github.io/cafeteria-pos
+          </p>
+        ) : (
+          <ol className="pasos">
+            <li>
+              Abre una pestaña nueva en <b>Chrome</b>, pega esta dirección en la barra de arriba y toca Ir:
+              <span className="copiable">
+                <code>{BANDERA_CHROME}</code>
+                <button className="boton chico" onClick={() => void copiar(BANDERA_CHROME)}>
+                  <Copy size={15} /> Copiar
+                </button>
+              </span>
+            </li>
+            <li>
+              En la opción resaltada <b>“Insecure origins treated as secure”</b>, pega en el cuadro esta otra dirección:
+              <span className="copiable">
+                <code>{location.origin}</code>
+                <button className="boton chico" onClick={() => void copiar(location.origin)}>
+                  <Copy size={15} /> Copiar
+                </button>
+              </span>
+            </li>
+            <li>
+              Cambia <b>Disabled</b> por <b>Enabled</b> y toca <b>Relaunch</b> (abajo).
+            </li>
+            <li>
+              Vuelve a abrir la app: aquí aparecerá ✅. Después, en el menú ⋮ de Chrome toca <b>“Instalar aplicación”</b> (o “Agregar a la pantalla principal”).
+            </li>
+          </ol>
+        )}
+        <p className="ayuda">
+          Importante: la computadora de la caja debe tener siempre la misma dirección (<b>{location.host}</b>). Fíjala en el router una vez (está en la guía).
+        </p>
+      </>
+    );
+  }
+  if (!conCopia) {
+    return (
+      <p className="ayuda" style={{ marginTop: 0 }}>
+        Guardando la app en este equipo… Si en un minuto no cambia, cierra la app y vuelve a abrirla.
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className="ayuda" style={{ marginTop: 0 }}>
+        ✅ <b>Este equipo guarda su propia copia de la app:</b> abre aunque {conectado ? 'la computadora de la caja esté apagada o no haya WiFi, y envía lo pendiente cuando vuelva' : 'no haya internet'}.
+      </p>
+      {instalada ? (
+        <p className="ayuda">La app ya está instalada con su ícono en este equipo.</p>
+      ) : puedeInstalar ? (
+        <button className="boton primario" onClick={instalar}>
+          <Download size={18} /> Instalar la app
+        </button>
+      ) : (
+        <p className="ayuda">
+          <b>Android / Chrome:</b> menú ⋮ → “Instalar aplicación” o “Agregar a la pantalla principal”.
+          <br />
+          <b>iPad / iPhone (Safari):</b> botón Compartir → “Agregar a inicio”.
+          <br />
+          <b>PC (Chrome / Edge):</b> ícono de instalar en la barra de direcciones.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Caja de emergencia: solo en equipos que no están conectados a una caja principal (la versión por internet) */
+function TarjetaEmergencia() {
+  const dispositivo = useTienda((s) => s.dispositivo);
+  const estado = useTienda((s) => s.red.estado);
+  const ultimoPase = useTienda((s) => s.ultimoPase);
+  const porPasar = useTienda((s) => s.ventas.filter((v) => v.dispositivo === s.dispositivo.id && !v.demo && v.fecha > (s.ultimoPase ?? 0)).length);
+  const salirDeEmergencia = useTienda((s) => s.salirDeEmergencia);
+  const confirmar = useTienda((s) => s.confirmar);
+  const avisar = useTienda((s) => s.avisar);
+  const [modal, setModal] = useState<null | 'activar' | 'pasar'>(null);
+  if (estado !== 'solo' && !dispositivo.emergencia) return null;
+  return (
+    <div className="tarjeta">
+      <h3>
+        <LifeBuoy size={18} /> Caja de emergencia
+      </h3>
+      {dispositivo.emergencia ? (
+        <>
+          <p className="ayuda" style={{ marginTop: 0 }}>
+            Este equipo funciona como <b>caja de emergencia</b> (serie {dispositivo.punto}). Sus ventas se guardan aquí hasta que las pases a la caja.
+            {porPasar > 0 && (
+              <>
+                <br />
+                <b style={{ color: 'var(--rojo)' }}>
+                  {porPasar} {porPasar === 1 ? 'venta' : 'ventas'} por pasar a la caja.
+                </b>
+              </>
+            )}
+            {ultimoPase && (
+              <>
+                <br />
+                Último envío: {fecha(ultimoPase)}
+              </>
+            )}
+          </p>
+          <div className="acciones-datos">
+            <button className="boton primario" onClick={() => setModal('pasar')}>
+              <Send size={18} /> Pasar ventas a la caja
+            </button>
+            <button
+              className="boton"
+              onClick={async () => {
+                const texto = porPasar
+                  ? `Todavía hay ${porPasar} ventas sin pasar a la caja. Se quedan guardadas en este equipo y puedes pasarlas después.`
+                  : 'Este equipo vuelve a ser la versión de prueba. Las ventas que hizo se quedan guardadas aquí.';
+                if (await confirmar({ titulo: '¿Dejar de usarla como caja de emergencia?', texto, boton: 'Dejar de usarla' })) {
+                  salirDeEmergencia();
+                  avisar('Modo de emergencia desactivado', 'info');
+                }
+              }}
+            >
+              Dejar de usarla como caja de emergencia
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="ayuda" style={{ marginTop: 0 }}>
+            Si la computadora de la caja no prende, este equipo puede seguir vendiendo con una serie propia (901…) y después pasarle las ventas a la caja con un archivo (WhatsApp, correo o USB).
+          </p>
+          <button className="boton primario" onClick={() => setModal('activar')}>
+            <LifeBuoy size={18} /> Usar como caja de emergencia
+          </button>
+        </>
+      )}
+      {modal === 'activar' && <ModalActivarEmergencia onCerrar={() => setModal(null)} />}
+      {modal === 'pasar' && <ModalPasarVentas onCerrar={() => setModal(null)} />}
     </div>
   );
 }

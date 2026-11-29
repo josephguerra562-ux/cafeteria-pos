@@ -296,6 +296,8 @@ export interface Dispositivo {
   cajeroActual: string;
   /** pedir abrir caja antes del primer cobro */
   pedirCaja: boolean;
+  /** caja de emergencia (versión por internet mientras la computadora de la caja no está): serie 901–909 */
+  emergencia?: boolean;
 }
 
 /* ───────── Sincronización ───────── */

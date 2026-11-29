@@ -39,8 +39,19 @@ CONECTAR UNA TABLET O CELULAR (una sola vez por equipo)
 2. Abre en Chrome la dirección que muestra la ventana negra (por ejemplo http://192.168.1.20:5181).
 3. Escribe el CÓDIGO DE 6 NÚMEROS que muestra la ventana negra (o la app en Ajustes).
    Así ningún equipo extraño del WiFi (por ejemplo, de un cliente) puede ver ni cambiar tus datos.
+4. Recomendado: que la tablet abra aunque la computadora esté apagada. En la tablet:
+   Ajustes -> "Instalar en tablet, celular o PC" y sigue los pasos (un ajuste de Chrome, una vez).
+- DIRECCIÓN FIJA: reserva en el router la dirección de esta computadora (su MAC sale en la
+  ventana negra y en Ajustes). Así las tablets siempre la encuentran. Pasos en la guía.
 - Para quitarle el acceso a un equipo: en la computadora de la caja, Ajustes → "Quitar acceso".
 - Consejo: si los clientes usan WiFi, que sea una red de invitados distinta a la del local.
+
+SI LA COMPUTADORA NO PRENDE
+- Las tablets con su propia copia siguen vendiendo y envían todo cuando la computadora vuelve.
+- En cualquier otro celular: abre https://josephguerra562-ux.github.io/cafeteria-pos/
+  -> "Usar como caja de emergencia" (serie 901, con tu respaldo del menú).
+- Cuando la computadora vuelva: en el celular "Pasar ventas a la caja" y en la computadora
+  Ajustes -> Respaldo de datos -> "Recibir ventas de emergencia".
 
 ACTUALIZAR (cuando Claude haga mejoras)
 - Cierra la ventana negra y haz doble clic en "actualizar". Descarga la versión nueva de internet.
