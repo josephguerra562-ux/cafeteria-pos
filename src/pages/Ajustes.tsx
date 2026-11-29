@@ -7,7 +7,8 @@ import { ModalActivarEmergencia, ModalPasarVentas } from '../components/Emergenc
 import { contar, espacioUsado, mayorNumero } from '../lib/db';
 import { codigoDeEnlace, listarEquipos, quitarAcceso, type EquipoRed } from '../lib/sincro';
 import type { Venta } from '../lib/tipos';
-import { Interruptor } from '../components/comunes';
+import { Interruptor, Modal } from '../components/comunes';
+import { CodigoQR } from '../components/CodigoQR';
 
 // Aviso del navegador para instalar la app (Chrome / Edge / Android)
 interface EventoInstalar extends Event {
@@ -425,6 +426,7 @@ function TarjetaRed() {
   const [equipos, setEquipos] = useState<{ equipos: EquipoRed[]; conectados: number } | null>(null);
   // El código de enlace solo se ve en la computadora de la caja
   const [codigo, setCodigo] = useState<string | null>(null);
+  const [qrGrande, setQrGrande] = useState<string | null>(null);
   const confirmar = useTienda((s) => s.confirmar);
   const avisar = useTienda((s) => s.avisar);
   useEffect(() => {
@@ -502,11 +504,37 @@ function TarjetaRed() {
       {red.direcciones.length > 0 && (
         <div className="conectar-otro">
           <b>Para conectar una tablet o celular</b>
-          <small>Conéctalo al mismo WiFi y abre en su navegador (Chrome):</small>
+          <small>Conéctalo al mismo WiFi del local y escanea este código con su cámara (o escribe la dirección en Chrome):</small>
           {red.direcciones.map((d) => (
-            <code key={d}>{d}</code>
+            <div className="qr-direccion" key={d}>
+              <CodigoQR texto={d} onClick={() => setQrGrande(d)} />
+              <span>
+                <code>{d}</code>
+                <button className="boton chico" onClick={() => setQrGrande(d)}>
+                  Ver en grande
+                </button>
+              </span>
+            </div>
           ))}
+          {codigo && <small>Después escribe en la tablet el código de 6 números de arriba.</small>}
         </div>
+      )}
+      {qrGrande && (
+        <Modal titulo="Escanea con la tablet o el celular" onCerrar={() => setQrGrande(null)}>
+          <div className="qr-grande">
+            <CodigoQR texto={qrGrande} tamano={300} />
+            <code>{qrGrande}</code>
+            <p className="ayuda">
+              La tablet tiene que estar en el <b>mismo WiFi del local</b>. Abre su cámara (o Google Lens), apunta a este código y toca el enlace que aparece.
+              {codigo && (
+                <>
+                  {' '}
+                  Luego escribe el código <b className="tabular">{codigo}</b>.
+                </>
+              )}
+            </p>
+          </div>
+        </Modal>
       )}
       {red.direccionAnterior && (
         <div className="aviso-rojo">
@@ -572,6 +600,7 @@ function TarjetaRed() {
 }
 
 const BANDERA_CHROME = 'chrome://flags/#unsafely-treat-insecure-origin-as-secure';
+const APP_POR_INTERNET = 'https://josephguerra562-ux.github.io/cafeteria-pos/';
 
 /** Que este equipo guarde su propia copia de la app: así abre aunque la caja principal esté apagada */
 function CopiaPropia({ puedeInstalar, instalada, instalar }: { puedeInstalar: boolean; instalada: boolean; instalar: () => void }) {
@@ -678,7 +707,25 @@ function TarjetaEmergencia() {
   const confirmar = useTienda((s) => s.confirmar);
   const avisar = useTienda((s) => s.avisar);
   const [modal, setModal] = useState<null | 'activar' | 'pasar'>(null);
-  if (estado !== 'solo' && !dispositivo.emergencia) return null;
+  if (estado !== 'solo' && !dispositivo.emergencia) {
+    // Equipos conectados a la caja: preparar de antemano un celular de emergencia
+    return (
+      <div className="tarjeta">
+        <h3>
+          <LifeBuoy size={18} /> Celular de emergencia
+        </h3>
+        <p className="ayuda" style={{ marginTop: 0 }}>
+          Por si la computadora de la caja no prende: escanea este código con el celular que usarías (necesita internet la primera vez). Se abre la <b>caja de emergencia</b>; ahí toca menú ⋮ → <b>“Instalar aplicación”</b> y queda lista. Mándale también un respaldo de vez en cuando (abajo, “Descargar respaldo”).
+        </p>
+        <div className="qr-direccion">
+          <CodigoQR texto={APP_POR_INTERNET} />
+          <span>
+            <code>{APP_POR_INTERNET.replace('https://', '')}</code>
+          </span>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="tarjeta">
       <h3>
