@@ -18,6 +18,8 @@ export function App() {
   const vista = useTienda((s) => s.vista);
   const iniciar = useTienda((s) => s.iniciar);
   const mensajeCarga = useTienda((s) => s.mensajeCarga);
+  // La copia publicada en internet (GitHub Pages) no se conecta con la caja del local
+  const esDemoWeb = useTienda((s) => s.red.estado === 'solo') && location.hostname.endsWith('github.io');
 
   useEffect(() => {
     void iniciar();
@@ -35,6 +37,11 @@ export function App() {
   return (
     <div className="app">
       <Encabezado />
+      {esDemoWeb && (
+        <div className="banda-demo">
+          <b>Versión de demostración.</b> Lo que registres aquí se queda solo en este equipo y no llega a la caja del local. Para trabajar en el local, abre la dirección que muestra la computadora de la caja.
+        </div>
+      )}
       <main className="contenido">
         {vista === 'vender' ? (
           <Vender />

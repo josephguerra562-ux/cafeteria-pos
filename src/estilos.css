@@ -2887,3 +2887,19 @@ select.entrada {
     z-index: 50;
   }
 }
+
+.banda-demo {
+  margin: 0 20px 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--ambar-suave);
+  border: 1px solid #efd7a4;
+  color: #7a5410;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+@media (max-width: 900px) {
+  .banda-demo {
+    margin: 0 12px 10px;
+  }
+}
