@@ -108,3 +108,17 @@ Sin errores en la consola.
 - El primer respaldo del día podía quedar vacío por una hora → ahora también se respalda 5 minutos después de cada cambio.
 - El actualizador no puede reemplazar su propio archivo `.bat` a mitad de ejecución (todo va en una sola línea).
 - Si el equipo pierde su memoria del navegador, se registra como equipo nuevo con otra serie: nunca reutiliza una serie para no repetir números.
+
+# Auditoría 3 — Listo para pasar a la computadora del local (29/11/2026)
+
+## Qué se encontró y se corrigió
+- **Descargar desde GitHub no traía todo**: el botón "Code → Download ZIP" da solo el código (sin compilar y sin motores). Ahora GitHub arma solo el **paquete completo** en cada cambio (app compilada + Node 24 x64 + Node 12 x86 bajados de nodejs.org con su huella SHA-256 verificada) y lo publica con un enlace fijo, junto a una **guía de instalación** (`instalar.html`).
+- **El modo sin internet tapaba otras páginas y descargas**: el service worker respondía con la app a cualquier dirección del sitio (el enlace del ZIP habría abierto la app). Ahora solo responde por la app y deja pasar las demás páginas y los `.zip` (que además nunca se guardan en la memoria del navegador).
+- **Numeración tras borrar ventas de ejemplo**: la caja principal recordaba el número más alto aunque esas ventas se borraran (la primera venta real habría salido como la 141). Ahora recalcula al borrar y al arrancar. Probado con Node 12: 3 → 2 → 0 y 0 tras reiniciar.
+- **Abrir `iniciar` dentro del ZIP sin descomprimir**: Windows lo corre en una carpeta temporal y las ventas se perderían. Ahora la ventana negra lo detecta y explica cómo extraer.
+- **Navegador muy antiguo** (Internet Explorer, Chrome viejo): antes quedaba "Abriendo la caja…" para siempre. Ahora muestra qué navegador usar y la dirección a escribir.
+- **Tablet sin acceso**: si la caja le quita el acceso, la tablet deja de verse "Conectado" y pide el código al instante.
+
+## Lo que no se pudo probar desde aquí
+- Una PC real con Windows 7/8 (el motor de Node 12 y `motor.bat` sí se probaron en esta PC, y la detección de versión de Windows con los valores de 7, 8, 8.1 y 10).
+- Una tablet real en el WiFi del local, ni la impresora de tickets real.
