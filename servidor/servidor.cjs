@@ -42,6 +42,7 @@ function escribirAtomico(ruta, texto) {
 const registros = new Map(); // "coleccion\0id" → { c, i, d (texto JSON o null), b, a, v, s, n?, p? }
 let porSeq = []; // [{ s, k }] en el orden en que llegaron los cambios
 const mayorPorPunto = {};
+let cargando = true; // mientras se leen los archivos al abrir
 let lineasLog = 0;
 let meta = { servidorId: '', seq: 0, codigo: '', equipos: {}, llaves: {} };
 
@@ -51,12 +52,26 @@ function clave(c, i) {
 
 function ponerEnMemoria(r) {
   const k = clave(r.c, r.i);
+  const previo = registros.get(k);
   registros.set(k, r);
   porSeq.push({ s: r.s, k: k });
   if (r.c === 'ventas' && !r.b && typeof r.n === 'number') {
     const p = r.p || '001';
     if (!mayorPorPunto[p] || r.n > mayorPorPunto[p]) mayorPorPunto[p] = r.n;
   }
+  // Si se borró la venta con el número más alto (por ejemplo, al borrar las ventas de ejemplo),
+  // se recalcula para que la numeración de ese equipo pueda volver a empezar
+  if (!cargando && r.c === 'ventas' && r.b && previo && typeof previo.n === 'number' && previo.n >= (mayorPorPunto[previo.p || '001'] || 0)) {
+    recalcularMayor(previo.p || '001');
+  }
+}
+
+function recalcularMayor(punto) {
+  let mayor = 0;
+  registros.forEach(function (x) {
+    if (x.c === 'ventas' && !x.b && (x.p || '001') === punto && typeof x.n === 'number' && x.n > mayor) mayor = x.n;
+  });
+  mayorPorPunto[punto] = mayor;
 }
 
 function guardarMeta() {
@@ -227,6 +242,11 @@ function cargar() {
   guardarMeta();
 }
 cargar();
+// Números más altos por equipo, contando solo las ventas que siguen vigentes
+cargando = false;
+Object.keys(mayorPorPunto).forEach(function (p) {
+  recalcularMayor(p);
+});
 
 function cuantosVigentes() {
   let n = 0;

@@ -1,6 +1,11 @@
 ﻿CAFETERÍA POS - PARA LA COMPUTADORA DEL LOCAL
 ==============================================
 
+Guía completa (para leer o imprimir):
+  https://josephguerra562-ux.github.io/cafeteria-pos/instalar.html
+Descargar de nuevo el paquete completo:
+  https://josephguerra562-ux.github.io/cafeteria-pos/CafeteriaPOS-para-el-local.zip
+
 FUNCIONA EN
 - Windows 7, 8, 8.1, 10 y 11 (32 o 64 bits). La app elige sola el motor que corresponde.
 - Navegador: Google Chrome o Microsoft Edge. En Windows 7 u 8 usa Chrome 109 o Firefox 115 ESR
@@ -16,8 +21,18 @@ INSTALAR (una sola vez)
 3. Se abre una ventana negra (la caja principal) y luego el navegador con la app.
    También aparece el ícono "Cafetería POS" en el Escritorio para las próximas veces.
 
+DEJARLA LISTA (una sola vez, la app trae un menú y ventas de ejemplo)
+1. Ajustes: datos del negocio (nombre, RUC, dirección), IVA y nombres del personal.
+2. Productos: precios, fotos y la receta de cada uno (qué insumos gasta).
+3. Inventario: conteo físico con las cantidades reales.
+4. Ajustes -> Respaldo de datos -> "Borrar ventas de ejemplo".
+5. Ajustes -> Comprobante e impresora: elige 58 u 80 mm y toca "Imprimir prueba".
+
 USO DIARIO
 - Abre "Cafetería POS" del Escritorio y NO cierres la ventana negra mientras el local esté abierto.
+- Al primer cobro del día la app pide "Abrir caja" (el fondo). Al final: Caja -> "Cerrar caja".
+- Que la computadora no se suspenda sola, y que la fecha y hora de Windows estén bien.
+- Si se abrió Internet Explorer: abre Chrome y escribe http://localhost:5181
 
 CONECTAR UNA TABLET O CELULAR (una sola vez por equipo)
 1. Conéctalo al mismo WiFi del local.

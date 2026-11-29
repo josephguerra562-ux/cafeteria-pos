@@ -30,6 +30,21 @@
       </div>
     </div>
     <div id="zona-impresion"></div>
+    <script>
+      /* Navegadores muy antiguos (Internet Explorer, Chrome viejo): en vez de una pantalla en blanco, se explica qué hacer */
+      function cafeteriaNavegadorViejo() {
+        var r = document.getElementById('root');
+        if (window.__cafeteriaLista || !r) return;
+        r.innerHTML =
+          '<div class="arranque" style="padding:20px;text-align:center"><b style="font-size:20px">Este navegador es muy antiguo para la app</b>' +
+          '<span>Abre esta misma dirección en <b>Google Chrome</b> o <b>Microsoft Edge</b>.<br>En Windows 7 u 8: Chrome 109 o Firefox 115 ESR. Internet Explorer no sirve.</span>' +
+          '<span style="font-size:20px;font-weight:bold">' + location.href.split('#')[0] + '</span></div>';
+      }
+      setTimeout(cafeteriaNavegadorViejo, 20000);
+    </script>
+    <script nomodule>
+      cafeteriaNavegadorViejo();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

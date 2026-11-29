@@ -3,6 +3,10 @@ chcp 65001 >nul
 title Cafeteria POS - caja principal
 cd /d "%~dp0"
 
+rem Si se abrio directamente dentro del ZIP, Windows lo corre en una carpeta temporal y los datos se perderian
+echo "%~dp0" | find /i "\AppData\Local\Temp\" >nul
+if not errorlevel 1 goto :sindescomprimir
+
 call "%~dp0herramientas\motor.bat"
 if not defined MOTOR goto :sinmotor
 
@@ -33,4 +37,14 @@ exit /b
 echo.
 echo  No se encontro el motor de la app (carpetas "node" o "node-antiguo").
 echo  Vuelve a descomprimir el paquete completo o pide ayuda a Claude.
+pause
+exit /b
+
+:sindescomprimir
+echo.
+echo  Primero hay que DESCOMPRIMIR el archivo ZIP:
+echo   1. Cierra esta ventana.
+echo   2. Clic derecho sobre el ZIP y elige "Extraer todo".
+echo   3. Mueve la carpeta "CafeteriaPOS" a C:\ y abre "iniciar" desde ahi.
+echo.
 pause

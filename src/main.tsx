@@ -4,6 +4,9 @@ import './estilos.css';
 import { App } from './App';
 import { useTienda } from './lib/store';
 
+// Avisa a index.html que la app sí pudo arrancar (si no, muestra cómo abrirla en otro navegador)
+(window as unknown as { __cafeteriaLista?: boolean }).__cafeteriaLista = true;
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

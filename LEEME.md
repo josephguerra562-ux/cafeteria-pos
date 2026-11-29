@@ -3,11 +3,13 @@
 Punto de venta para cafetería: vender con fotos, personalizar bebidas, cobrar (también pago mixto), abrir y cerrar caja, inventario de insumos con recetas, reportes y varios equipos conectados por WiFi.
 
 ## Instalar en la computadora del local (sin instalar nada más)
-1. Copia el archivo **CafeteriaPOS-para-el-local.zip** a esa computadora (USB o Drive).
-2. Descomprímelo en `C:\` para que quede `C:\CafeteriaPOS`, y abre **iniciar** (la primera vez crea el ícono del Escritorio).
+**Guía completa paso a paso:** https://josephguerra562-ux.github.io/cafeteria-pos/instalar.html
+
+1. En esa computadora descarga **[CafeteriaPOS-para-el-local.zip](https://josephguerra562-ux.github.io/cafeteria-pos/CafeteriaPOS-para-el-local.zip)** (unos 40 MB; también sirve pasarlo en USB). El botón "Code → Download ZIP" de GitHub NO sirve: trae solo el código.
+2. Clic derecho → **Extraer todo**, mueve la carpeta a `C:\` para que quede `C:\CafeteriaPOS`, y abre **iniciar** (la primera vez crea el ícono del Escritorio).
 3. Para recibir mejoras: cierra la ventana negra y abre **actualizar** (baja la versión nueva desde GitHub; la carpeta `datos` no se toca).
 - Funciona en **Windows 7, 8, 8.1, 10 y 11** (32 o 64 bits): trae dos motores y `herramientas\motor.bat` elige solo. En Windows 7/8 usar **Chrome 109** o **Firefox 115 ESR** (Internet Explorer no sirve).
-- El paquete se arma con `herramientas\armar-paquete.ps1` (motor nuevo de esta PC + motor antiguo de `motores\antiguo`, app compilada y servidor).
+- GitHub arma el paquete solo en cada cambio (`.github/workflows/publicar.yml`: app compilada + Node 24 x64 y Node 12 x86 bajados de nodejs.org con su SHA-256 verificado). En esta PC también se puede armar con `herramientas\armar-paquete.ps1`.
 
 ## Abrirla (computadora de la caja)
 1. Doble clic en **"Cafetería POS"** del Escritorio.

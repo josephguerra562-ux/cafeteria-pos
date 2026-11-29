@@ -25,7 +25,10 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   // La conexión con la caja principal (ventas, cambios, avisos en vivo) nunca se guarda en copia
-  if (url.pathname.includes('/api/')) return;
+  if (url.pathname.includes('/api/') || url.pathname.endsWith('.zip')) return;
+  // Otras páginas o descargas del mismo sitio (instrucciones, el ZIP del paquete) van directo a internet
+  const esLaApp = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+  if (req.mode === 'navigate' && !esLaApp) return;
   if (req.mode === 'navigate') {
     // La app abre al instante desde la copia guardada (aunque el WiFi esté lento o caído).
     // Las versiones nuevas llegan solas: el navegador revisa sw.js y descarga la nueva copia.

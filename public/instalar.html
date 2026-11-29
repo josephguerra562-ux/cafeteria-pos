@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f3eedd" />
+    <title>Instalar Cafetería POS en la computadora del local</title>
+    <link rel="icon" href="./icono.svg" type="image/svg+xml" />
+    <style>
+      /* Página simple a propósito: se ve bien incluso en navegadores viejos y se puede imprimir */
+      html { background: #f3eedd; }
+      body { margin: 0 auto; max-width: 860px; padding: 20px 18px 60px; font-family: 'Segoe UI', system-ui, Arial, sans-serif; font-size: 17px; line-height: 1.55; color: #22302a; }
+      h1 { color: #1b5236; font-size: 30px; line-height: 1.2; margin: 10px 0 6px; }
+      h2 { color: #1b5236; font-size: 22px; margin: 0 0 10px; }
+      h3 { font-size: 18px; margin: 18px 0 6px; }
+      a { color: #1b5236; }
+      .sub { color: #56645c; margin: 0 0 18px; }
+      .tarjeta { background: #fffdf6; border: 1px solid #e2dac2; border-radius: 16px; padding: 18px 20px; margin: 16px 0; }
+      .descarga { background: #1b5236; color: #fff; border: 0; }
+      .descarga h2 { color: #fff; }
+      .descarga p { margin: 6px 0; }
+      .boton { display: inline-block; background: #f5c451; color: #1b2a22; font-weight: bold; font-size: 19px; text-decoration: none; padding: 14px 22px; border-radius: 12px; margin: 10px 10px 6px 0; }
+      .boton-claro { display: inline-block; color: #fff; padding: 14px 4px; }
+      ol, ul { padding-left: 24px; margin: 6px 0; }
+      li { margin: 6px 0; }
+      .nota { background: #fff4d6; border-left: 5px solid #e0a82e; padding: 10px 14px; border-radius: 8px; margin: 10px 0; }
+      .peligro { background: #fde8e4; border-left: 5px solid #c0392b; padding: 10px 14px; border-radius: 8px; margin: 10px 0; }
+      code, .tecla { background: #ece5cf; padding: 1px 6px; border-radius: 5px; font-family: Consolas, monospace; font-size: 15px; }
+      .indice a { display: inline-block; margin: 3px 10px 3px 0; }
+      details { border-top: 1px solid #e2dac2; padding: 10px 0; }
+      summary { cursor: pointer; font-weight: bold; }
+      .pie { color: #56645c; font-size: 14px; margin-top: 30px; }
+      @media print {
+        html, body { background: #fff; }
+        .descarga, .indice, .boton { display: none; }
+        .tarjeta { border: 1px solid #999; page-break-inside: avoid; }
+        details { display: block; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Instalar Cafetería POS en la computadora del local</h1>
+    <p class="sub">Guía completa: descargar, instalar, dejarla lista y usarla todos los días. Imprime esta página si te sirve tenerla a mano.</p>
+
+    <div class="tarjeta descarga">
+      <h2>1. Descarga el paquete</h2>
+      <p>Un solo archivo ZIP (unos 40 MB) con todo lo necesario. <b>No hay que instalar nada más</b>: ni programas, ni internet para venderle al cliente.</p>
+      <a class="boton" href="./CafeteriaPOS-para-el-local.zip">⬇ Descargar CafeteriaPOS-para-el-local.zip</a>
+      <a class="boton-claro" href="./">Ver la demostración en este navegador →</a>
+      <p style="font-size: 14px; opacity: 0.85">Descárgalo directamente en la computadora del local (o pásalo en un USB). El botón verde “Code → Download ZIP” de GitHub NO sirve: ese trae solo el código, sin preparar.</p>
+    </div>
+
+    <p class="indice">
+      <a href="#requisitos">Qué necesitas</a>
+      <a href="#instalar">Instalar</a>
+      <a href="#primera-vez">Dejarla lista</a>
+      <a href="#diario">Uso diario</a>
+      <a href="#tablets">Tablets y celulares</a>
+      <a href="#actualizar">Actualizar</a>
+      <a href="#respaldos">Respaldos</a>
+      <a href="#problemas">Problemas</a>
+    </p>
+
+    <div class="tarjeta" id="requisitos">
+      <h2>Qué necesitas</h2>
+      <ul>
+        <li><b>Una computadora con Windows 7, 8, 8.1, 10 u 11</b> (de 32 o 64 bits). La app elige sola el motor que le corresponde.</li>
+        <li><b>Navegador:</b> Google Chrome o Microsoft Edge.
+          En <b>Windows 7 u 8</b> usa <b>Chrome 109</b> o <b>Firefox 115 ESR</b> (son las últimas versiones para esos Windows). <b>Internet Explorer no sirve.</b></li>
+        <li><b>Un router WiFi</b> solo si vas a conectar tablets o celulares (no necesita tener internet).</li>
+        <li><b>Impresora de tickets (opcional):</b> de 58 u 80 mm, instalada en Windows como cualquier impresora.</li>
+      </ul>
+      <p class="nota">¿No sabes qué Windows tiene? Presiona <span class="tecla">Windows</span> + <span class="tecla">R</span>, escribe <code>winver</code> y presiona Enter.</p>
+    </div>
+
+    <div class="tarjeta" id="instalar">
+      <h2>2. Instalar (una sola vez)</h2>
+      <ol>
+        <li><b>Descarga el ZIP</b> con el botón de arriba. Si el navegador pregunta, elige <b>Conservar</b> o <b>Guardar</b>.</li>
+        <li><b>Descomprime:</b> abre la carpeta <b>Descargas</b>, haz clic derecho sobre <code>CafeteriaPOS-para-el-local.zip</code> y elige <b>“Extraer todo…”</b> → <b>Extraer</b>.
+          <br /><small>Truco opcional para menos avisos de Windows: antes de extraer, clic derecho sobre el ZIP → <b>Propiedades</b> → marca <b>Desbloquear</b> → Aceptar.</small></li>
+        <li><b>Mueve la carpeta <code>CafeteriaPOS</code> a <code>C:\</code></b> (que quede <code>C:\CafeteriaPOS</code>). Mejor no dejarla en Descargas ni en el Escritorio.</li>
+        <li>Entra a <code>C:\CafeteriaPOS</code> y haz <b>doble clic en <code>iniciar</code></b>.
+          <ul>
+            <li>Si sale <b>“Windows protegió su PC”</b>: toca <b>Más información</b> → <b>Ejecutar de todas formas</b>.</li>
+            <li>En Windows 7 puede salir <b>“Advertencia de seguridad”</b>: toca <b>Ejecutar</b>.</li>
+            <li>Si pregunta por el <b>acceso a la red</b>: marca <b>Redes privadas</b> y toca <b>Permitir acceso</b> (así se conectan las tablets).</li>
+          </ul>
+        </li>
+        <li>Se abre una <b>ventana negra</b> (es la caja principal) y luego el navegador con la app.
+          También aparece el ícono <b>“Cafetería POS”</b> en el Escritorio para las próximas veces.</li>
+      </ol>
+      <p class="nota">Si se abrió <b>Internet Explorer</b> o sale “Este navegador es muy antiguo”, abre Chrome (o Firefox) y escribe <code>http://localhost:5181</code>. Conviene dejar Chrome como navegador predeterminado.</p>
+      <p class="peligro"><b>No abras <code>iniciar</code> desde dentro del ZIP</b> sin descomprimirlo: Windows lo correría en una carpeta temporal y las ventas se perderían. Si pasa, la ventana negra te lo avisa.</p>
+    </div>
+
+    <div class="tarjeta" id="primera-vez">
+      <h2>3. Dejarla lista para tu local (unos 15 minutos)</h2>
+      <p>La app trae un menú y ventas <b>de ejemplo</b> para que veas cómo funciona. Antes de abrir al público:</p>
+      <ol>
+        <li><b>Ajustes → Datos del negocio:</b> nombre comercial, RUC, teléfono, dirección y el mensaje al pie del comprobante.</li>
+        <li><b>Ajustes → Impuestos y precios:</b> revisa el IVA (15 %) y si tus precios ya lo incluyen (lo normal en Ecuador).</li>
+        <li><b>Ajustes → Personal y mesas:</b> pon los nombres de quienes atienden.</li>
+        <li><b>Productos:</b> corrige precios, cambia fotos, borra lo que no vendes y agrega lo que falte.
+          En cada producto, <b>Receta</b> dice qué insumos gasta (café, leche, vasos…).</li>
+        <li><b>Inventario:</b> haz un <b>conteo físico</b> de cada insumo con las cantidades reales que tienes.</li>
+        <li><b>Ajustes → Respaldo de datos → “Borrar ventas de ejemplo”.</b> Tus ventas reales empiezan desde la 001-000001.</li>
+        <li><b>Ajustes → Comprobante e impresora:</b> elige 58 u 80 mm y toca <b>Imprimir prueba</b>.
+          En la ventana de impresión elige tu impresora de tickets, márgenes <b>Ninguno</b> y quita “encabezados y pies de página”.</li>
+      </ol>
+    </div>
+
+    <div class="tarjeta" id="diario">
+      <h2>4. Uso diario</h2>
+      <ol>
+        <li>Prende la computadora y abre <b>“Cafetería POS”</b> del Escritorio.</li>
+        <li>Al primer cobro del día la app pide <b>Abrir caja</b>: escribe el fondo (el sencillo con el que empiezas).</li>
+        <li><b>Vender:</b> toca los productos, ajusta tamaño, leche o extras, agrega notas o descuentos y toca <b>Cobrar</b>
+          (efectivo, tarjeta, transferencia o mixto). Imprime el comprobante si el cliente lo pide.</li>
+        <li>Si sale o entra dinero que no es venta (pagar al proveedor, cambio), regístralo en <b>Caja</b>.</li>
+        <li>Al final del día: <b>Caja → Cerrar caja</b>. Cuenta billetes y monedas; la app te dice si sobra o falta.</li>
+        <li>Revisa <b>Reportes</b> para ver lo vendido, lo más pedido y el costo de insumos.</li>
+      </ol>
+      <p class="peligro"><b>No cierres la ventana negra</b> mientras el local esté abierto (puedes minimizarla). Si la cierras, las tablets dejan de sincronizar hasta que la abras otra vez (no se pierde nada: guardan y suben después).</p>
+      <ul>
+        <li>Que la computadora <b>no se suspenda</b> sola: Configuración (o Panel de control) → Energía → “Suspender el equipo: Nunca” mientras está enchufada.</li>
+        <li>Revisa que la <b>fecha y la hora</b> de Windows estén bien: los reportes y el cierre de caja dependen de eso.</li>
+      </ul>
+    </div>
+
+    <div class="tarjeta" id="tablets">
+      <h2>5. Conectar tablets o celulares (una sola vez por equipo)</h2>
+      <ol>
+        <li>Con la ventana negra abierta en la computadora, conecta la tablet al <b>mismo WiFi del local</b>.</li>
+        <li>En la tablet abre <b>Chrome</b> y escribe la dirección que muestra la ventana negra, por ejemplo <code>http://192.168.1.20:5181</code>.</li>
+        <li>Escribe el <b>código de 6 números</b> que muestra la ventana negra (también está en la computadora en <b>Ajustes → Este equipo y la red</b>).</li>
+        <li>Listo: lo que se venda en la tablet aparece en la computadora y al revés. Cada equipo numera sus comprobantes con su propia serie (001 la computadora, 002, 003… las tablets).</li>
+        <li>Opcional: en Chrome, menú ⋮ → <b>“Agregar a pantalla principal”</b> para tenerla como app.</li>
+      </ol>
+      <ul>
+        <li>Si la tablet se queda sin WiFi, sigue vendiendo y sube las ventas sola cuando vuelve.</li>
+        <li>Para quitarle el acceso a un equipo (por ejemplo, un celular perdido): en la computadora, <b>Ajustes → Quitar acceso</b>. Puedes también <b>Cambiar</b> el código.</li>
+        <li>Consejo: si los clientes usan WiFi, que sea una <b>red de invitados</b> distinta a la del local.</li>
+      </ul>
+    </div>
+
+    <div class="tarjeta" id="actualizar">
+      <h2>6. Actualizar a una versión nueva</h2>
+      <ol>
+        <li>Cierra la caja del día si estaba abierta y luego cierra la ventana negra.</li>
+        <li>Con internet, haz doble clic en <code>actualizar</code> (en <code>C:\CafeteriaPOS</code>).</li>
+        <li>Al terminar, abre la app como siempre. Las tablets se actualizan solas (muestran “Versión nueva lista”).</li>
+      </ol>
+      <p>Tus ventas, menú, fotos e inventario (carpeta <code>datos</code>) <b>no se tocan</b>.</p>
+    </div>
+
+    <div class="tarjeta" id="respaldos">
+      <h2>7. Respaldos y cambiar de computadora</h2>
+      <ul>
+        <li>La app guarda una <b>copia automática</b> en <code>C:\CafeteriaPOS\datos\respaldos</code> (una por día, últimos 30 días): 5 minutos después de cada cambio, cada hora y al cerrar la ventana negra.</li>
+        <li>Una vez por semana copia la carpeta <code>datos</code> a un <b>USB</b> o a la nube (Google Drive, OneDrive).</li>
+        <li><b>Para pasar a otra computadora:</b> instala allí el paquete (pasos 1 y 2), cierra la ventana negra y copia tu carpeta <code>datos</code> dentro de la nueva <code>C:\CafeteriaPOS</code> (reemplazando la que haya).</li>
+      </ul>
+    </div>
+
+    <div class="tarjeta" id="problemas">
+      <h2>Problemas frecuentes</h2>
+      <details>
+        <summary>La tablet no abre la dirección</summary>
+        <ul>
+          <li>¿Está en el <b>mismo WiFi</b> que la computadora? (no en datos móviles ni en la red de invitados).</li>
+          <li>¿La <b>ventana negra</b> está abierta?</li>
+          <li>Firewall: si al principio no tocaste “Permitir”, abre <b>Panel de control → Firewall de Windows → Permitir una aplicación</b> y marca <b>Node.js</b> en “Privada”.
+            Otra opción: en Windows 10/11, Configuración → Red → propiedades del WiFi → perfil <b>Privado</b>.</li>
+          <li>Si la computadora cambió de dirección (el número después de <code>192.168.</code>), usa la que muestra ahora la ventana negra.
+            Para que no cambie, en el router se puede “reservar la IP” de la computadora.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>La pantalla queda en blanco o dice “Este navegador es muy antiguo”</summary>
+        <p>Usa Chrome o Edge actualizados (en Windows 7/8: Chrome 109 o Firefox 115 ESR). En tablets viejas, actualiza Chrome y “Android System WebView” desde la Play Store.</p>
+      </details>
+      <details>
+        <summary>Olvidé el código de 6 números</summary>
+        <p>Está en la ventana negra y en la computadora en <b>Ajustes → Este equipo y la red</b>. Ahí también puedes cambiarlo.</p>
+      </details>
+      <details>
+        <summary>La ventana negra dice que el puerto ya está en uso</summary>
+        <p>La app ya estaba abierta en otra ventana: solo se abre el navegador y esa ventana se cierra sola. Si algo raro pasa, reinicia la computadora y abre la app una sola vez.</p>
+      </details>
+      <details>
+        <summary>Sale “No se encontró el motor de la app”</summary>
+        <p>Faltan las carpetas <code>node</code> o <code>node-antiguo</code>. Vuelve a descargar el ZIP y descomprímelo completo. Si un antivirus las borró, agrega <code>C:\CafeteriaPOS</code> como excepción.</p>
+      </details>
+      <details>
+        <summary>La impresión sale con márgenes o muy pequeña</summary>
+        <p>En la ventana de impresión: márgenes <b>Ninguno</b>, escala <b>Predeterminada</b> (100 %) y sin encabezados ni pies de página. Revisa que el ancho elegido en Ajustes (58 u 80 mm) sea el de tu papel.</p>
+      </details>
+    </div>
+
+    <p class="pie">Cafetería POS · funciona sin internet · los datos se quedan en la computadora del local.</p>
+  </body>
+</html>

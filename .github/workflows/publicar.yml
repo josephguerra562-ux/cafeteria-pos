@@ -28,14 +28,43 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # Archivo que descarga "actualizar.bat" en la computadora del local (sin la carpeta datos)
-      - name: Preparar la actualizacion para la caja del local
+      # La app lista para la computadora del local (sin motores ni datos)
+      - name: Preparar la app para la caja del local
         run: |
-          mkdir -p /tmp/act/herramientas
-          cp -r dist servidor iniciar.bat actualizar.bat /tmp/act/
-          cp herramientas/actualizar.cjs herramientas/motor.bat herramientas/acceso-directo.ps1 /tmp/act/herramientas/
-          cp herramientas/LEEME-PRIMERO.txt /tmp/act/
-          (cd /tmp/act && zip -qr "$GITHUB_WORKSPACE/dist/actualizacion.zip" .)
+          set -e
+          A=/tmp/app
+          mkdir -p $A/herramientas
+          cp -r dist servidor iniciar.bat actualizar.bat icono.ico $A/
+          cp herramientas/actualizar.cjs herramientas/motor.bat herramientas/acceso-directo.ps1 $A/herramientas/
+          cp herramientas/LEEME-PRIMERO.txt $A/
+          # Lo que descarga "actualizar.bat" (no trae la carpeta datos)
+          (cd $A && zip -qr /tmp/actualizacion.zip .)
+      # Paquete completo para instalar: la app + los dos motores oficiales de nodejs.org (huella SHA-256 verificada)
+      - name: Paquete completo con los motores (Windows 7 a 11)
+        env:
+          NODE_NUEVO: v24.16.0
+          NODE_ANTIGUO: v12.22.12
+        run: |
+          set -e
+          mkdir -p /tmp/motores && cd /tmp/motores
+          bajar() {
+            curl -fsSL -o "$2" "https://nodejs.org/dist/$1/$2"
+            curl -fsSL "https://nodejs.org/dist/$1/SHASUMS256.txt" | grep " $2\$" | sha256sum -c -
+            unzip -q "$2"
+          }
+          bajar $NODE_NUEVO node-$NODE_NUEVO-win-x64.zip
+          bajar $NODE_ANTIGUO node-$NODE_ANTIGUO-win-x86.zip
+          P=/tmp/paquete/CafeteriaPOS
+          mkdir -p $P/node $P/node-antiguo
+          cp -r /tmp/app/. $P/
+          cp node-$NODE_NUEVO-win-x64/node.exe node-$NODE_NUEVO-win-x64/LICENSE $P/node/
+          cp node-$NODE_ANTIGUO-win-x86/node.exe node-$NODE_ANTIGUO-win-x86/LICENSE $P/node-antiguo/
+          printf 'Node.js %s (https://nodejs.org) - licencia MIT. Motor para Windows 10 y 11 de 64 bits.\r\n' $NODE_NUEVO > $P/node/ACERCA.txt
+          printf 'Node.js %s (https://nodejs.org) - licencia MIT. Motor para Windows 7, 8, 8.1 y Windows de 32 bits.\r\n' $NODE_ANTIGUO > $P/node-antiguo/ACERCA.txt
+          (cd /tmp/paquete && zip -qr -9 /tmp/CafeteriaPOS-para-el-local.zip CafeteriaPOS)
+          ls -la /tmp/*.zip
+      - name: Agregar las descargas a la pagina
+        run: cp /tmp/actualizacion.zip /tmp/CafeteriaPOS-para-el-local.zip dist/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
