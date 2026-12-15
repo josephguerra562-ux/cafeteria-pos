@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f3eedd" />
+    <title>Instalar Cafetería POS en la computadora del local</title>
+    <link rel="icon" href="./icono.svg" type="image/svg+xml" />
+    <style>
+      /* Página simple a propósito: se ve bien incluso en navegadores viejos y se puede imprimir */
+      html { background: #f3eedd; }
+      body { margin: 0 auto; max-width: 860px; padding: 20px 18px 60px; font-family: 'Segoe UI', system-ui, Arial, sans-serif; font-size: 17px; line-height: 1.55; color: #22302a; }
+      h1 { color: #1b5236; font-size: 30px; line-height: 1.2; margin: 10px 0 6px; }
+      h2 { color: #1b5236; font-size: 22px; margin: 0 0 10px; }
+      h3 { font-size: 18px; margin: 18px 0 6px; }
+      a { color: #1b5236; }
+      .sub { color: #56645c; margin: 0 0 18px; }
+      .tarjeta { background: #fffdf6; border: 1px solid #e2dac2; border-radius: 16px; padding: 18px 20px; margin: 16px 0; }
+      .descarga { background: #1b5236; color: #fff; border: 0; }
+      .descarga h2 { color: #fff; }
+      .descarga p { margin: 6px 0; }
+      .boton { display: inline-block; background: #f5c451; color: #1b2a22; font-weight: bold; font-size: 19px; text-decoration: none; padding: 14px 22px; border-radius: 12px; margin: 10px 10px 6px 0; }
+      .boton-claro { display: inline-block; color: #fff; padding: 14px 4px; }
+      .resumen { margin: 10px 0 4px; padding: 12px 14px 12px 36px; background: rgba(255, 255, 255, 0.1); border-radius: 12px; }
+      .resumen li { margin: 4px 0; }
+      ol, ul { padding-left: 24px; margin: 6px 0; }
+      li { margin: 6px 0; }
+      .nota { background: #fff4d6; border-left: 5px solid #e0a82e; padding: 10px 14px; border-radius: 8px; margin: 10px 0; }
+      .peligro { background: #fde8e4; border-left: 5px solid #c0392b; padding: 10px 14px; border-radius: 8px; margin: 10px 0; }
+      code, .tecla { background: #ece5cf; padding: 1px 6px; border-radius: 5px; font-family: Consolas, monospace; font-size: 15px; }
+      .indice a { display: inline-block; margin: 3px 10px 3px 0; }
+      details { border-top: 1px solid #e2dac2; padding: 10px 0; }
+      summary { cursor: pointer; font-weight: bold; }
+      .pie { color: #56645c; font-size: 14px; margin-top: 30px; }
+      .qr-caja { margin: 10px 0 4px; }
+      .qr-caja .qr { border: 1px solid #e2dac2; border-radius: 10px; background: #fff; }
+      @media print {
+        html, body { background: #fff; }
+        .descarga, .indice, .boton { display: none; }
+        .tarjeta { border: 1px solid #999; page-break-inside: avoid; }
+        details { display: block; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Instalar Cafetería POS en la computadora del local</h1>
+    <p class="sub">Guía completa: descargar, instalar, dejarla lista y usarla todos los días. Ábrela en la computadora del local.</p>
+
+    <div class="tarjeta descarga">
+      <h2>1. Descarga el paquete</h2>
+      <p>Un solo archivo ZIP (unos 40 MB) con todo lo necesario. <b>No hay que instalar nada más</b>: ni programas, ni internet para venderle al cliente.</p>
+      <a class="boton" href="./CafeteriaPOS-para-el-local.zip">⬇ Descargar CafeteriaPOS-para-el-local.zip</a>
+      <a class="boton-claro" href="./">Ver la demostración en este navegador →</a>
+      <ol class="resumen">
+        <li><b>Descargar</b> el archivo con el botón amarillo.</li>
+        <li><b>Descomprimir:</b> clic derecho sobre el archivo → <b>Extraer todo</b>, y mover la carpeta <b>CafeteriaPOS</b> a <b>C:\</b>.</li>
+        <li><b>Abrir “iniciar”</b> dentro de esa carpeta. Eso es todo: no hay un instalador aparte, “iniciar” es la app.</li>
+      </ol>
+      <p style="font-size: 14px; opacity: 0.85">Descárgalo directamente en la computadora del local (o pásalo en un USB). El botón verde “Code → Download ZIP” de GitHub NO sirve: ese trae solo el código, sin preparar.</p>
+    </div>
+
+    <p class="indice">
+      <a href="#requisitos">Qué necesitas</a>
+      <a href="#instalar">Instalar</a>
+      <a href="#primera-vez">Dejarla lista</a>
+      <a href="#licencia">Licencia</a>
+      <a href="#diario">Uso diario</a>
+      <a href="#tablets">Tablets y celulares</a>
+      <a href="#ip-fija">Dirección fija</a>
+      <a href="#emergencia">Si la computadora no prende</a>
+      <a href="#actualizar">Actualizar</a>
+      <a href="#respaldos">Respaldos</a>
+      <a href="#problemas">Problemas</a>
+    </p>
+
+    <div class="tarjeta" id="requisitos">
+      <h2>Qué necesitas</h2>
+      <ul>
+        <li><b>Una computadora con Windows 7, 8, 8.1, 10 u 11</b> (de 32 o 64 bits). La app elige sola el motor que le corresponde.</li>
+        <li><b>Navegador:</b> Google Chrome o Microsoft Edge.
+          En <b>Windows 7 u 8</b> usa <b>Chrome 109</b> o <b>Firefox 115 ESR</b> (son las últimas versiones para esos Windows). <b>Internet Explorer no sirve.</b></li>
+        <li><b>Un router WiFi</b> solo si vas a conectar tablets o celulares (no necesita tener internet).</li>
+        <li><b>Impresora de tickets (opcional):</b> de 58 u 80 mm, instalada en Windows como cualquier impresora.</li>
+      </ul>
+      <p class="nota">¿No sabes qué Windows tiene? Presiona <span class="tecla">Windows</span> + <span class="tecla">R</span>, escribe <code>winver</code> y presiona Enter.</p>
+    </div>
+
+    <div class="tarjeta" id="instalar">
+      <h2>2. Instalar (una sola vez)</h2>
+      <ol>
+        <li><b>Descarga el ZIP</b> con el botón de arriba. Si el navegador pregunta, elige <b>Conservar</b> o <b>Guardar</b>.</li>
+        <li><b>Descomprime:</b> abre la carpeta <b>Descargas</b>, haz clic derecho sobre <code>CafeteriaPOS-para-el-local.zip</code> y elige <b>“Extraer todo…”</b> → <b>Extraer</b>.
+          <br /><small>Truco opcional para menos avisos de Windows: antes de extraer, clic derecho sobre el ZIP → <b>Propiedades</b> → marca <b>Desbloquear</b> → Aceptar.</small></li>
+        <li><b>Mueve la carpeta <code>CafeteriaPOS</code> a <code>C:\</code></b> (que quede <code>C:\CafeteriaPOS</code>). Mejor no dejarla en Descargas ni en el Escritorio.</li>
+        <li>Entra a <code>C:\CafeteriaPOS</code> y haz <b>doble clic en <code>iniciar</code></b>.
+          <ul>
+            <li>Si sale <b>“Windows protegió su PC”</b>: toca <b>Más información</b> → <b>Ejecutar de todas formas</b>.</li>
+            <li>En Windows 7 puede salir <b>“Advertencia de seguridad”</b>: toca <b>Ejecutar</b>.</li>
+            <li>Si pregunta por el <b>acceso a la red</b>: marca <b>Redes privadas</b> y toca <b>Permitir acceso</b> (así se conectan las tablets).</li>
+          </ul>
+        </li>
+        <li>Se abre una <b>ventana negra</b> (es la caja principal) y luego el navegador con la app.
+          También aparece el ícono <b>“Cafetería POS”</b> en el Escritorio para las próximas veces.</li>
+      </ol>
+      <p class="nota">Si se abrió <b>Internet Explorer</b> o sale “Este navegador es muy antiguo”, abre Chrome (o Firefox) y escribe <code>http://localhost:5181</code>. Conviene dejar Chrome como navegador predeterminado.</p>
+      <p class="peligro"><b>No abras <code>iniciar</code> desde dentro del ZIP</b> sin descomprimirlo: Windows lo correría en una carpeta temporal y las ventas se perderían. Si pasa, la ventana negra te lo avisa.</p>
+    </div>
+
+    <div class="tarjeta" id="licencia">
+      <h2>Activar la licencia</h2>
+      <p>La app funciona <b>completa durante 15 días de prueba</b>. Para dejarla activa:</p>
+      <ol>
+        <li>En la computadora de la caja: <b>Ajustes → Licencia</b>. Ahí está el <b>código de esta computadora</b> (5 grupos de 4, por ejemplo <code>1A2B-3C4D-5E6F-7A8B-9C0D</code>). También sale en la ventana negra.</li>
+        <li>Toca <b>Copiar</b> y envíaselo a quien te vendió la app (WhatsApp o correo).</li>
+        <li>Te llega un <b>archivo de licencia</b> (.txt). En <b>Ajustes → Licencia</b> toca <b>“Cargar archivo de licencia”</b> y elígelo. Listo: arriba ya no sale el aviso de prueba y los comprobantes dicen “Licenciado a …”.</li>
+      </ol>
+      <ul>
+        <li>La licencia es para <b>esa computadora</b>. Si cambias de computadora, pide una licencia nueva con el código de la nueva.</li>
+        <li>No necesita internet. Si se termina la prueba o la licencia vence, la app <b>no borra nada</b>: puedes ver y sacar tus datos, solo no deja registrar ventas nuevas hasta renovarla (y te avisa con días de anticipación).</li>
+        <li>La licencia dice cuántas tablets o celulares se pueden conectar además de la computadora.</li>
+      </ul>
+    </div>
+
+    <div class="tarjeta" id="primera-vez">
+      <h2>3. Dejarla lista para tu local (unos 15 minutos)</h2>
+      <p>La app trae un menú y ventas <b>de ejemplo</b> para que veas cómo funciona. Antes de abrir al público:</p>
+      <ol>
+        <li><b>Ajustes → Datos del negocio:</b> nombre comercial, RUC, teléfono, dirección y el mensaje al pie del comprobante.</li>
+        <li><b>Ajustes → Impuestos y precios:</b> revisa el IVA (15 %) y si tus precios ya lo incluyen (lo normal en Ecuador).</li>
+        <li><b>Ajustes → Personal y mesas:</b> pon los nombres de quienes atienden.</li>
+        <li><b>Productos:</b> corrige precios, cambia fotos, borra lo que no vendes y agrega lo que falte.
+          En cada producto, <b>Receta</b> dice qué insumos gasta (café, leche, vasos…).</li>
+        <li><b>Inventario:</b> haz un <b>conteo físico</b> de cada insumo con las cantidades reales que tienes.</li>
+        <li><b>Ajustes → Respaldo de datos → “Borrar ventas de ejemplo”.</b> Tus ventas reales empiezan desde la 001-000001.</li>
+        <li><b>Ajustes → Comprobante e impresora:</b> elige 58 u 80 mm y toca <b>Imprimir prueba</b>.
+          En la ventana de impresión elige tu impresora de tickets, márgenes <b>Ninguno</b> y quita “encabezados y pies de página”.</li>
+      </ol>
+    </div>
+
+    <div class="tarjeta" id="diario">
+      <h2>4. Uso diario</h2>
+      <ol>
+        <li>Prende la computadora y abre <b>“Cafetería POS”</b> del Escritorio.</li>
+        <li>Al primer cobro del día la app pide <b>Abrir caja</b>: escribe el fondo (el sencillo con el que empiezas).</li>
+        <li><b>Vender:</b> toca los productos, ajusta tamaño, leche o extras, agrega notas o descuentos y toca <b>Cobrar</b>
+          (efectivo, tarjeta, transferencia o mixto). Imprime el comprobante si el cliente lo pide.</li>
+        <li>Si sale o entra dinero que no es venta (pagar al proveedor, cambio), regístralo en <b>Caja</b>.</li>
+        <li>Al final del día: <b>Caja → Cerrar caja</b>. Cuenta billetes y monedas; la app te dice si sobra o falta.</li>
+        <li>Revisa <b>Reportes</b> para ver lo vendido, lo más pedido y el costo de insumos.</li>
+      </ol>
+      <p class="peligro"><b>No cierres la ventana negra</b> mientras el local esté abierto (puedes minimizarla). Si la cierras, las tablets dejan de sincronizar hasta que la abras otra vez (no se pierde nada: guardan y suben después).</p>
+      <ul>
+        <li>Que la computadora <b>no se suspenda</b> sola: Configuración (o Panel de control) → Energía → “Suspender el equipo: Nunca” mientras está enchufada.</li>
+        <li>Revisa que la <b>fecha y la hora</b> de Windows estén bien: los reportes y el cierre de caja dependen de eso.</li>
+      </ul>
+    </div>
+
+    <div class="tarjeta" id="tablets">
+      <h2>5. Conectar tablets o celulares (una sola vez por equipo)</h2>
+      <ol>
+        <li>Con la ventana negra abierta en la computadora, conecta la tablet al <b>mismo WiFi del local</b>.</li>
+        <li>En la tablet abre <b>Chrome</b> y escribe la dirección que muestra la ventana negra, por ejemplo <code>http://192.168.1.20:5181</code>.
+          <br /><small>Más fácil: en la computadora entra a <b>Ajustes → Este equipo y la red</b> y escanea el <b>código QR</b> con la cámara de la tablet (toca “Ver en grande” si está lejos).</small></li>
+        <li>Escribe el <b>código de 6 números</b> que muestra la ventana negra (también está en la computadora en <b>Ajustes → Este equipo y la red</b>).</li>
+        <li>Listo: lo que se venda en la tablet aparece en la computadora y al revés. Cada equipo numera sus comprobantes con su propia serie (001 la computadora, 002, 003… las tablets).</li>
+      </ol>
+
+      <h3>Que la tablet abra aunque la computadora esté apagada (recomendado, una vez por tablet)</h3>
+      <p>Sin este ajuste, la tablet sigue vendiendo si se cae el WiFi <b>mientras la app está abierta</b>, pero si la app se cierra no vuelve a abrir hasta que la computadora regrese. Con el ajuste, la tablet guarda su propia copia de la app: abre siempre, vende normal y envía todo sola cuando la computadora vuelve.</p>
+      <ol>
+        <li>En la tablet, dentro de la app: <b>Ajustes → Instalar en tablet, celular o PC</b>. Ahí están los pasos con botones de <b>Copiar</b>.</li>
+        <li>Abre una pestaña nueva de Chrome, pega <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code> en la barra de arriba y toca Ir.</li>
+        <li>En la opción resaltada <b>“Insecure origins treated as secure”</b> pega la dirección de la caja (la misma que abriste, por ejemplo <code>http://192.168.1.20:5181</code>).</li>
+        <li>Cambia <b>Disabled</b> por <b>Enabled</b> y toca <b>Relaunch</b>.</li>
+        <li>Vuelve a abrir la app: en Ajustes aparece <b>✅ Este equipo guarda su propia copia</b>. Luego, menú ⋮ → <b>“Instalar aplicación”</b> para tenerla con su ícono.</li>
+      </ol>
+      <p class="nota">Para que esto funcione siempre, la computadora debe tener <b>dirección fija</b> (siguiente paso). En <b>iPad o iPhone</b> no existe este ajuste: si la computadora no prende, usa la <a href="#emergencia">caja de emergencia</a>.</p>
+      <ul>
+        <li>Si la tablet se queda sin WiFi, sigue vendiendo y sube las ventas sola cuando vuelve.</li>
+        <li>Para quitarle el acceso a un equipo (por ejemplo, un celular perdido): en la computadora, <b>Ajustes → Quitar acceso</b>. Puedes también <b>Cambiar</b> el código.</li>
+        <li>Consejo: si los clientes usan WiFi, que sea una <b>red de invitados</b> distinta a la del local.</li>
+      </ul>
+    </div>
+
+    <div class="tarjeta" id="ip-fija">
+      <h2>6. Dirección fija de la computadora (recomendado, una sola vez)</h2>
+      <p>El router le da a la computadora una dirección (por ejemplo <code>192.168.1.20</code>) y a veces la cambia. Si cambia, las tablets ya no la encuentran. Para evitarlo, se le “reserva” esa dirección en el router:</p>
+      <ol>
+        <li>En la computadora, abre la app: <b>Ajustes → Este equipo y la red</b>. Anota la <b>dirección</b> y la <b>MAC</b> (algo como <code>50:2E:91:2B:EC:50</code>). También salen en la ventana negra.</li>
+        <li>En el navegador de la computadora escribe la dirección del router: casi siempre <code>192.168.1.1</code>, <code>192.168.0.1</code> o <code>192.168.100.1</code>. El usuario y la contraseña suelen estar en la etiqueta de abajo del router.</li>
+        <li>Busca la parte de <b>DHCP</b> y dentro algo como <b>“Reserva de direcciones”</b>, “Address Reservation”, “IP estática”, “Static Lease” o “Asignar IP fija”.</li>
+        <li>Agrega una reserva con la <b>MAC</b> de la computadora y la <b>misma dirección</b> que tiene ahora. Guarda.</li>
+      </ol>
+      <p class="nota">¿No encuentras la opción? Llama a tu proveedor de internet y pide: “reservar la IP de mi computadora en el router”. Si algún día la dirección cambia igual, la ventana negra y Ajustes te avisan con la dirección nueva.</p>
+    </div>
+
+    <div class="tarjeta" id="emergencia">
+      <h2>7. Si la computadora no prende: caja de emergencia</h2>
+      <p>Las tablets con su copia propia (paso 5) siguen vendiendo solas. Para cualquier otro celular o tablet (o un iPad), existe la <b>caja de emergencia</b>: la versión por internet de la app, que vende con su propia serie de comprobantes (<b>901</b>) y después le pasa todo a la caja.</p>
+      <h3>Prepárala antes (una vez, 5 minutos)</h3>
+      <ol>
+        <li>En el celular o tablet de emergencia, con internet, abre <a href="./">josephguerra562-ux.github.io/cafeteria-pos</a> (o escanea este código con su cámara) y toca menú ⋮ → <b>“Instalar aplicación”</b>. Queda guardada y abre aunque después no haya internet.
+          <div class="qr-caja"><svg class="qr" viewBox="0 0 37 37" width="170" height="170" shape-rendering="crispEdges" role="img" aria-label="Código QR de la caja de emergencia"><rect width="37" height="37" fill="#fff"/><path d="M2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM21 2h1v1h-1zM25 2h1v1h-1zM28 2h1v1h-1zM29 2h1v1h-1zM30 2h1v1h-1zM31 2h1v1h-1zM32 2h1v1h-1zM33 2h1v1h-1zM34 2h1v1h-1zM2 3h1v1h-1zM8 3h1v1h-1zM11 3h1v1h-1zM12 3h1v1h-1zM17 3h1v1h-1zM18 3h1v1h-1zM20 3h1v1h-1zM22 3h1v1h-1zM23 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM34 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM17 4h1v1h-1zM22 4h1v1h-1zM23 4h1v1h-1zM24 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM30 4h1v1h-1zM31 4h1v1h-1zM32 4h1v1h-1zM34 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM20 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM28 5h1v1h-1zM30 5h1v1h-1zM31 5h1v1h-1zM32 5h1v1h-1zM34 5h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM17 6h1v1h-1zM18 6h1v1h-1zM22 6h1v1h-1zM25 6h1v1h-1zM28 6h1v1h-1zM30 6h1v1h-1zM31 6h1v1h-1zM32 6h1v1h-1zM34 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM16 7h1v1h-1zM19 7h1v1h-1zM21 7h1v1h-1zM23 7h1v1h-1zM26 7h1v1h-1zM28 7h1v1h-1zM34 7h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM28 8h1v1h-1zM29 8h1v1h-1zM30 8h1v1h-1zM31 8h1v1h-1zM32 8h1v1h-1zM33 8h1v1h-1zM34 8h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM18 9h1v1h-1zM20 9h1v1h-1zM21 9h1v1h-1zM22 9h1v1h-1zM23 9h1v1h-1zM25 9h1v1h-1zM26 9h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1zM14 10h1v1h-1zM15 10h1v1h-1zM16 10h1v1h-1zM19 10h1v1h-1zM20 10h1v1h-1zM21 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM28 10h1v1h-1zM29 10h1v1h-1zM30 10h1v1h-1zM31 10h1v1h-1zM32 10h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1zM12 11h1v1h-1zM14 11h1v1h-1zM15 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM21 11h1v1h-1zM23 11h1v1h-1zM25 11h1v1h-1zM28 11h1v1h-1zM29 11h1v1h-1zM31 11h1v1h-1zM32 11h1v1h-1zM34 11h1v1h-1zM3 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM12 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM18 12h1v1h-1zM19 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM30 12h1v1h-1zM32 12h1v1h-1zM6 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM13 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM18 13h1v1h-1zM19 13h1v1h-1zM20 13h1v1h-1zM23 13h1v1h-1zM24 13h1v1h-1zM27 13h1v1h-1zM30 13h1v1h-1zM31 13h1v1h-1zM32 13h1v1h-1zM34 13h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM9 14h1v1h-1zM11 14h1v1h-1zM16 14h1v1h-1zM17 14h1v1h-1zM18 14h1v1h-1zM27 14h1v1h-1zM29 14h1v1h-1zM30 14h1v1h-1zM31 14h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1zM4 15h1v1h-1zM5 15h1v1h-1zM7 15h1v1h-1zM9 15h1v1h-1zM10 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM14 15h1v1h-1zM17 15h1v1h-1zM20 15h1v1h-1zM23 15h1v1h-1zM25 15h1v1h-1zM28 15h1v1h-1zM31 15h1v1h-1zM33 15h1v1h-1zM34 15h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM10 16h1v1h-1zM13 16h1v1h-1zM17 16h1v1h-1zM18 16h1v1h-1zM19 16h1v1h-1zM20 16h1v1h-1zM22 16h1v1h-1zM24 16h1v1h-1zM27 16h1v1h-1zM28 16h1v1h-1zM30 16h1v1h-1zM33 16h1v1h-1zM3 17h1v1h-1zM5 17h1v1h-1zM6 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM14 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM20 17h1v1h-1zM21 17h1v1h-1zM22 17h1v1h-1zM23 17h1v1h-1zM24 17h1v1h-1zM27 17h1v1h-1zM28 17h1v1h-1zM29 17h1v1h-1zM31 17h1v1h-1zM32 17h1v1h-1zM2 18h1v1h-1zM4 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM7 18h1v1h-1zM8 18h1v1h-1zM9 18h1v1h-1zM12 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM16 18h1v1h-1zM17 18h1v1h-1zM19 18h1v1h-1zM20 18h1v1h-1zM21 18h1v1h-1zM24 18h1v1h-1zM26 18h1v1h-1zM27 18h1v1h-1zM29 18h1v1h-1zM30 18h1v1h-1zM34 18h1v1h-1zM2 19h1v1h-1zM6 19h1v1h-1zM10 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM13 19h1v1h-1zM14 19h1v1h-1zM18 19h1v1h-1zM20 19h1v1h-1zM21 19h1v1h-1zM22 19h1v1h-1zM24 19h1v1h-1zM25 19h1v1h-1zM28 19h1v1h-1zM29 19h1v1h-1zM31 19h1v1h-1zM32 19h1v1h-1zM34 19h1v1h-1zM2 20h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM11 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM15 20h1v1h-1zM17 20h1v1h-1zM20 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM27 20h1v1h-1zM29 20h1v1h-1zM30 20h1v1h-1zM32 20h1v1h-1zM33 20h1v1h-1zM2 21h1v1h-1zM3 21h1v1h-1zM5 21h1v1h-1zM6 21h1v1h-1zM10 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM15 21h1v1h-1zM18 21h1v1h-1zM21 21h1v1h-1zM23 21h1v1h-1zM24 21h1v1h-1zM25 21h1v1h-1zM26 21h1v1h-1zM28 21h1v1h-1zM29 21h1v1h-1zM30 21h1v1h-1zM31 21h1v1h-1zM32 21h1v1h-1zM33 21h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM7 22h1v1h-1zM8 22h1v1h-1zM9 22h1v1h-1zM12 22h1v1h-1zM14 22h1v1h-1zM20 22h1v1h-1zM24 22h1v1h-1zM26 22h1v1h-1zM27 22h1v1h-1zM29 22h1v1h-1zM30 22h1v1h-1zM31 22h1v1h-1zM33 22h1v1h-1zM2 23h1v1h-1zM5 23h1v1h-1zM7 23h1v1h-1zM11 23h1v1h-1zM15 23h1v1h-1zM16 23h1v1h-1zM17 23h1v1h-1zM18 23h1v1h-1zM19 23h1v1h-1zM21 23h1v1h-1zM23 23h1v1h-1zM24 23h1v1h-1zM25 23h1v1h-1zM28 23h1v1h-1zM34 23h1v1h-1zM2 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM16 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM26 24h1v1h-1zM28 24h1v1h-1zM30 24h1v1h-1zM31 24h1v1h-1zM32 24h1v1h-1zM33 24h1v1h-1zM2 25h1v1h-1zM5 25h1v1h-1zM11 25h1v1h-1zM13 25h1v1h-1zM15 25h1v1h-1zM16 25h1v1h-1zM18 25h1v1h-1zM21 25h1v1h-1zM23 25h1v1h-1zM24 25h1v1h-1zM28 25h1v1h-1zM30 25h1v1h-1zM31 25h1v1h-1zM32 25h1v1h-1zM33 25h1v1h-1zM34 25h1v1h-1zM2 26h1v1h-1zM5 26h1v1h-1zM6 26h1v1h-1zM7 26h1v1h-1zM8 26h1v1h-1zM9 26h1v1h-1zM12 26h1v1h-1zM19 26h1v1h-1zM22 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM27 26h1v1h-1zM28 26h1v1h-1zM29 26h1v1h-1zM30 26h1v1h-1zM10 27h1v1h-1zM13 27h1v1h-1zM15 27h1v1h-1zM19 27h1v1h-1zM21 27h1v1h-1zM22 27h1v1h-1zM23 27h1v1h-1zM25 27h1v1h-1zM26 27h1v1h-1zM30 27h1v1h-1zM32 27h1v1h-1zM33 27h1v1h-1zM34 27h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM7 28h1v1h-1zM8 28h1v1h-1zM12 28h1v1h-1zM13 28h1v1h-1zM14 28h1v1h-1zM15 28h1v1h-1zM17 28h1v1h-1zM19 28h1v1h-1zM23 28h1v1h-1zM25 28h1v1h-1zM26 28h1v1h-1zM28 28h1v1h-1zM30 28h1v1h-1zM32 28h1v1h-1zM33 28h1v1h-1zM2 29h1v1h-1zM8 29h1v1h-1zM10 29h1v1h-1zM16 29h1v1h-1zM17 29h1v1h-1zM19 29h1v1h-1zM20 29h1v1h-1zM21 29h1v1h-1zM23 29h1v1h-1zM25 29h1v1h-1zM26 29h1v1h-1zM30 29h1v1h-1zM31 29h1v1h-1zM32 29h1v1h-1zM2 30h1v1h-1zM4 30h1v1h-1zM5 30h1v1h-1zM6 30h1v1h-1zM8 30h1v1h-1zM10 30h1v1h-1zM11 30h1v1h-1zM13 30h1v1h-1zM16 30h1v1h-1zM18 30h1v1h-1zM22 30h1v1h-1zM24 30h1v1h-1zM26 30h1v1h-1zM27 30h1v1h-1zM28 30h1v1h-1zM29 30h1v1h-1zM30 30h1v1h-1zM31 30h1v1h-1zM34 30h1v1h-1zM2 31h1v1h-1zM4 31h1v1h-1zM5 31h1v1h-1zM6 31h1v1h-1zM8 31h1v1h-1zM10 31h1v1h-1zM11 31h1v1h-1zM12 31h1v1h-1zM13 31h1v1h-1zM14 31h1v1h-1zM15 31h1v1h-1zM17 31h1v1h-1zM20 31h1v1h-1zM21 31h1v1h-1zM22 31h1v1h-1zM23 31h1v1h-1zM25 31h1v1h-1zM27 31h1v1h-1zM30 31h1v1h-1zM31 31h1v1h-1zM33 31h1v1h-1zM34 31h1v1h-1zM2 32h1v1h-1zM4 32h1v1h-1zM5 32h1v1h-1zM6 32h1v1h-1zM8 32h1v1h-1zM10 32h1v1h-1zM11 32h1v1h-1zM13 32h1v1h-1zM15 32h1v1h-1zM17 32h1v1h-1zM18 32h1v1h-1zM22 32h1v1h-1zM23 32h1v1h-1zM24 32h1v1h-1zM25 32h1v1h-1zM28 32h1v1h-1zM29 32h1v1h-1zM31 32h1v1h-1zM2 33h1v1h-1zM8 33h1v1h-1zM11 33h1v1h-1zM17 33h1v1h-1zM21 33h1v1h-1zM22 33h1v1h-1zM23 33h1v1h-1zM24 33h1v1h-1zM25 33h1v1h-1zM27 33h1v1h-1zM30 33h1v1h-1zM32 33h1v1h-1zM2 34h1v1h-1zM3 34h1v1h-1zM4 34h1v1h-1zM5 34h1v1h-1zM6 34h1v1h-1zM7 34h1v1h-1zM8 34h1v1h-1zM10 34h1v1h-1zM15 34h1v1h-1zM17 34h1v1h-1zM18 34h1v1h-1zM19 34h1v1h-1zM21 34h1v1h-1zM22 34h1v1h-1zM24 34h1v1h-1zM25 34h1v1h-1zM26 34h1v1h-1zM27 34h1v1h-1zM29 34h1v1h-1zM33 34h1v1h-1z" fill="#10251a"/></svg></div></li>
+        <li>Cada semana (o cuando cambies precios), en la computadora: <b>Ajustes → Descargar respaldo</b> y envíate ese archivo al celular (WhatsApp a ti mismo, Drive o correo).</li>
+      </ol>
+      <h3>Cuando la computadora no prende</h3>
+      <ol>
+        <li>Abre la app de emergencia y toca <b>“Usar como caja de emergencia”</b>.</li>
+        <li>Toca <b>“Cargar mi menú desde un respaldo”</b> y elige el archivo: trae tu menú <b>y tu licencia</b>. (Si no tienes respaldo, carga tu archivo de licencia y se usa el menú de ejemplo.)</li>
+        <li>Deja la serie <b>901</b> (si usan dos equipos de emergencia a la vez, el otro con <b>902</b>) y toca <b>Activar</b>.</li>
+        <li>Vende normal: abrir caja, cobrar, cerrar caja. La franja roja de arriba cuenta las ventas que faltan pasar.</li>
+      </ol>
+      <h3>Cuando la computadora vuelve</h3>
+      <ol>
+        <li>En el equipo de emergencia toca <b>“Pasar ventas a la caja”</b> → <b>Enviar por WhatsApp, correo…</b> (o Descargar el archivo y pasarlo en USB).</li>
+        <li>En la computadora (o en una tablet conectada): <b>Ajustes → Respaldo de datos → “Recibir ventas de emergencia”</b> y elige ese archivo.</li>
+        <li>Listo: las ventas, la caja y el inventario quedan al día en todos los equipos. Enviar el mismo archivo dos veces <b>no duplica nada</b>.</li>
+      </ol>
+    </div>
+
+    <div class="tarjeta" id="actualizar">
+      <h2>8. Actualizar a una versión nueva</h2>
+      <ol>
+        <li>Cierra la caja del día si estaba abierta y luego cierra la ventana negra.</li>
+        <li>Con internet, haz doble clic en <code>actualizar</code> (en <code>C:\CafeteriaPOS</code>).</li>
+        <li>Al terminar, abre la app como siempre. Las tablets se actualizan solas (muestran “Versión nueva lista”).</li>
+      </ol>
+      <p>Tus ventas, menú, fotos e inventario (carpeta <code>datos</code>) <b>no se tocan</b>.</p>
+    </div>
+
+    <div class="tarjeta" id="respaldos">
+      <h2>9. Respaldos y cambiar de computadora</h2>
+      <ul>
+        <li>La app guarda una <b>copia automática</b> en <code>C:\CafeteriaPOS\datos\respaldos</code> (una por día, últimos 30 días): 5 minutos después de cada cambio, cada hora y al cerrar la ventana negra.</li>
+        <li>Una vez por semana copia la carpeta <code>datos</code> a un <b>USB</b> o a la nube (Google Drive, OneDrive).</li>
+        <li><b>Para pasar a otra computadora:</b> instala allí el paquete (pasos 1 y 2), cierra la ventana negra y copia tu carpeta <code>datos</code> dentro de la nueva <code>C:\CafeteriaPOS</code> (reemplazando la que haya).</li>
+      </ul>
+    </div>
+
+    <div class="tarjeta" id="problemas">
+      <h2>Problemas frecuentes</h2>
+      <details>
+        <summary>La tablet no abre la dirección</summary>
+        <ul>
+          <li>¿Está en el <b>mismo WiFi</b> que la computadora? (no en datos móviles ni en la red de invitados).</li>
+          <li>¿La <b>ventana negra</b> está abierta?</li>
+          <li>Firewall: si al principio no tocaste “Permitir”, abre <b>Panel de control → Firewall de Windows → Permitir una aplicación</b> y marca <b>Node.js</b> en “Privada”.
+            Otra opción: en Windows 10/11, Configuración → Red → propiedades del WiFi → perfil <b>Privado</b>.</li>
+          <li>Si la computadora cambió de dirección (el número después de <code>192.168.</code>), usa la que muestra ahora la ventana negra.
+            Para que no cambie, <a href="#ip-fija">fíjala en el router</a>.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>La computadora no prende y hay que seguir vendiendo</summary>
+        <p>Las tablets con su copia propia siguen vendiendo solas. En cualquier otro equipo usa la <a href="#emergencia">caja de emergencia</a> y después pasa las ventas a la caja.</p>
+      </details>
+      <details>
+        <summary>En la tablet no aparece ✅ después del ajuste de Chrome</summary>
+        <p>Revisa que pegaste la dirección exacta de la caja (con <code>http://</code> y el <code>:5181</code> del final), que quedó en <b>Enabled</b> y que tocaste <b>Relaunch</b>. Después cierra la app y ábrela otra vez con la computadora prendida.</p>
+      </details>
+      <details>
+        <summary>La pantalla queda en blanco o dice “Este navegador es muy antiguo”</summary>
+        <p>Usa Chrome o Edge actualizados (en Windows 7/8: Chrome 109 o Firefox 115 ESR). En tablets viejas, actualiza Chrome y “Android System WebView” desde la Play Store.</p>
+      </details>
+      <details>
+        <summary>Arriba dice “Versión de prueba” o “Sin licencia activa”</summary>
+        <p>Falta activar (o renovar) la licencia: mira <a href="#licencia">Activar la licencia</a>. Tus datos no se pierden: solo se pausan las ventas nuevas hasta activarla.</p>
+      </details>
+      <details>
+        <summary>Una tablet dice que el plan ya tiene todas sus tablets</summary>
+        <p>La licencia permite un número de tablets o celulares. En la computadora, <b>Ajustes → Este equipo y la red → Quitar acceso</b> a uno que ya no uses, o pide ampliar el plan.</p>
+      </details>
+      <details>
+        <summary>Olvidé el código de 6 números</summary>
+        <p>Está en la ventana negra y en la computadora en <b>Ajustes → Este equipo y la red</b>. Ahí también puedes cambiarlo.</p>
+      </details>
+      <details>
+        <summary>La ventana negra dice que el puerto ya está en uso</summary>
+        <p>La app ya estaba abierta en otra ventana: solo se abre el navegador y esa ventana se cierra sola. Si algo raro pasa, reinicia la computadora y abre la app una sola vez.</p>
+      </details>
+      <details>
+        <summary>Sale “No se encontró el motor de la app”</summary>
+        <p>Faltan las carpetas <code>node</code> o <code>node-antiguo</code>. Vuelve a descargar el ZIP y descomprímelo completo. Si un antivirus las borró, agrega <code>C:\CafeteriaPOS</code> como excepción.</p>
+      </details>
+      <details>
+        <summary>La impresión sale con márgenes o muy pequeña</summary>
+        <p>En la ventana de impresión: márgenes <b>Ninguno</b>, escala <b>Predeterminada</b> (100 %) y sin encabezados ni pies de página. Revisa que el ancho elegido en Ajustes (58 u 80 mm) sea el de tu papel.</p>
+      </details>
+    </div>
+
+    <p class="pie">Cafetería POS · funciona sin internet · los datos se quedan en la computadora del local.</p>
+  </body>
+</html>
