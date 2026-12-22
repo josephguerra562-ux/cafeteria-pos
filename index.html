@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f3eedd" />
+    <meta name="description" content="Punto de venta para cafetería: pedidos, cobros, comprobantes y reportes." />
+    <link rel="icon" href="./icono.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icono-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Cafetería POS" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>Cafetería POS</title>
+    <style>html,body{background:#f3eedd;margin:0}.arranque{color:#1b5236;flex-direction:column;justify-content:center;align-items:center;gap:14px;height:100vh;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;display:flex}.arranque svg{width:64px;height:64px;animation:1.2s ease-in-out infinite latir}@keyframes latir{50%{opacity:.7;transform:scale(.92)}}</style>
+    <script type="module" crossorigin src="./assets/index-CZCuITe5.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-pdDY1ETo.css">
+  </head>
+  <body>
+    <div id="root">
+      <div class="arranque">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#1b5236" /><g><path d="M14 21 h17 v6 a8.5 8.5 0 0 1 -17 0 z" fill="#f5f1e3"/><path d="M31 22.5 h2 a3.5 3.5 0 0 1 0 7 h-2.6" fill="none" stroke="#f5f1e3" stroke-width="2.2"/><path d="M22.5 18 c-3 -3 -1 -7.5 4 -8.5 c1 5 -1 8 -4 8.5 z" fill="#a9cfb4"/><path d="M22.5 18 c0.5 -3 1.8 -5.5 4 -8.5" stroke="#1b5236" stroke-width="0.9" fill="none"/><rect x="12" y="36" width="24" height="2.2" rx="1.1" fill="#a9cfb4"/></g></svg>
+        <b>Abriendo…</b>
+      </div>
+    </div>
+    <div id="zona-impresion"></div>
+    <script>
+      /* Navegadores muy antiguos (Internet Explorer, Chrome viejo): en vez de una pantalla en blanco, se explica qué hacer */
+      function cafeteriaNavegadorViejo() {
+        var r = document.getElementById('root');
+        if (window.__cafeteriaLista || !r) return;
+        r.innerHTML =
+          '<div class="arranque" style="padding:20px;text-align:center"><b style="font-size:20px">Este navegador es muy antiguo para la app</b>' +
+          '<span>Abre esta misma dirección en <b>Google Chrome</b> o <b>Microsoft Edge</b>.<br>En Windows 7 u 8: Chrome 109 o Firefox 115 ESR. Internet Explorer no sirve.</span>' +
+          '<span style="font-size:20px;font-weight:bold">' + location.href.split('#')[0] + '</span></div>';
+      }
+      setTimeout(cafeteriaNavegadorViejo, 20000);
+    </script>
+    <script nomodule>
+      cafeteriaNavegadorViejo();
+    </script>
+  </body>
+</html>

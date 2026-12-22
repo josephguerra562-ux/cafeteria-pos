@@ -1,0 +1,1 @@
+import{E as e,T as t,w as n,x as r}from"./index-CZCuITe5.js";async function i(){let i=n.getState(),a=r(i);return e(a)?!0:(await i.confirmar({titulo:`Hace falta la licencia`,texto:t(a),boton:`Ver licencia`})&&i.irA(`ajustes`),!1)}export{i as t};
